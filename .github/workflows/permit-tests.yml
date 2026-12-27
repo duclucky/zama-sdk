@@ -1,0 +1,40 @@
+name: ARM64 SDK regression tests for the Permit V2 backport
+on:
+  push:
+    branches: [ci/permit-v2-tests-arm64]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sdk:
+    if: github.repository == 'duclucky/zama-sdk' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04-arm
+    container:
+      image: node:24.23.0-trixie@sha256:7d914ef53d195fe50cf52f47cf5c3db456b81979a83ebee005f89c88ec2a63e6
+    timeout-minutes: 15
+    env:
+      REF: dce7537cbef3ed26b3f654a43159ee28ef9a579e
+      VITEST_MAX_WORKERS: 3
+    steps:
+      - name: Verify the candidate tree and install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          git init -q sdk
+          cd sdk
+          git fetch -q --depth=1 --no-tags https://github.com/duclucky/zama-sdk.git "$REF"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$REF"
+          test "$(git rev-parse 'HEAD^{tree}')" = 13816dc0300325931f20ae183a1a05b9a9026582
+          git log -1 --format='Candidate %H tree %T'
+          node -p 'process.version+" "+process.arch'
+          test "$(node -p 'process.arch')" = arm64
+          npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
+          pnpm ci --ignore-scripts --reporter=append-only
+      - name: Build and run SDK, scripts and daemon configuration tests
+        working-directory: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm build
+          pnpm test:run packages/sdk/src scripts/ packages/sdk-daemon/test/sdk-config.test.ts
