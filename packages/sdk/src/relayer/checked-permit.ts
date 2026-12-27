@@ -1,55 +1,60 @@
-import {
-  BaseError,
-  encodeFunctionData,
-  erc1271Abi,
-  ExecutionRevertedError,
-  hashTypedData,
-  verifyHash,
-  type TypedDataDefinition,
-  type Hex,
-  type PublicClient,
-} from "viem";
+import { hashTypedData, verifyHash, type PublicClient, type TypedDataDefinition } from "viem";
 import type { ParseSignedDecryptionPermitReturnType } from "@fhevm/sdk/actions/chain";
+import type { FhevmBaseClient } from "./types";
 import { PermitCheckUnavailableError } from "../errors/credential";
-import { ConfigurationError } from "../errors/relayer";
 
-// The backend forwards inconclusive ERC-1271 checks to the KMS. Stored
-// credentials need a definitive answer before we report or update coverage.
-export async function checkedPermit<T extends ParseSignedDecryptionPermitReturnType>(
-  client: Pick<PublicClient, "call">,
-  permit: T,
-): Promise<T> {
-  if (permit.version !== 2) {
-    return permit;
-  }
-  const { signature, eip712 } = permit;
-  const { userAddress } = eip712.message;
-  const typed: TypedDataDefinition = eip712;
-  const hash = hashTypedData(typed);
-  if (
-    signature.length === 132 &&
-    (await verifyHash({ hash, signature, address: userAddress }).catch(() => false))
-  ) {
-    return permit;
-  }
-  let data: Hex | undefined;
-  try {
-    ({ data } = await client.call({
-      to: userAddress,
-      data: encodeFunctionData({
-        abi: erc1271Abi,
-        functionName: "isValidSignature",
-        args: [hash, signature],
-      }),
-      gas: 250000n,
-    }));
-  } catch (error) {
-    if (!(error instanceof BaseError && error.walk((e) => e instanceof ExecutionRevertedError))) {
-      throw new PermitCheckUnavailableError("ERC-1271 check unavailable.");
+// The backend rejects invalid proofs but forwards transport failures to KMS.
+// Observe its own ERC-1271 call so an inconclusive check cannot authorize local reuse.
+export function createPermitVerifier(
+  host: PublicClient,
+  create: (client: PublicClient) => FhevmBaseClient,
+) {
+  function make() {
+    let busy = false;
+    let verified = false;
+    const base = create({
+      ...host,
+      async call(args) {
+        const result = await host.call(args);
+        if (busy && args.data?.startsWith("0x1626ba7e")) {
+          verified =
+            result.data?.slice(0, 10).toLowerCase() === "0x1626ba7e" && result.data.length >= 66;
+        }
+        return result;
+      },
+    });
+    async function check<T extends ParseSignedDecryptionPermitReturnType>(
+      run: (client: FhevmBaseClient) => Promise<T>,
+    ): Promise<T> {
+      // Overlapping checks must not share observations or wait on a wallet prompt.
+      if (busy) {
+        return make().check(run);
+      }
+      busy = true;
+      try {
+        await base.init();
+        const permit = await run(base);
+        if (!verified && permit.version === 2) {
+          const { signature, eip712 } = permit;
+          const typed: TypedDataDefinition = eip712;
+          if (
+            signature.length !== 132 ||
+            !(await verifyHash({
+              hash: hashTypedData(typed),
+              signature,
+              address: eip712.message.userAddress,
+            }).catch(() => false))
+          ) {
+            throw new PermitCheckUnavailableError("ERC-1271 check unavailable.");
+          }
+        }
+        return permit;
+      } finally {
+        verified = false;
+        busy = false;
+      }
     }
+    return { base, check };
   }
-  if (!data || data.length < 66 || data.slice(0, 10).toLowerCase() !== "0x1626ba7e") {
-    throw new ConfigurationError("Wallet rejected permit.");
-  }
-  return permit;
+  return make();
 }

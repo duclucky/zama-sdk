@@ -9,6 +9,7 @@ export default defineConfig({
   optimizeDeps: { include: ["comlink"] },
   build: {
     rollupOptions: {
+      input: ["index.html", "permit-v2.html"],
       output: {
         manualChunks(id) {
           if (/node_modules\/(react|react-dom|react-router)\//.test(id)) {

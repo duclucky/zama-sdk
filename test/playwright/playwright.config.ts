@@ -28,7 +28,7 @@ export default defineConfig<{}, WorkerFixtures>({
   projects: [
     {
       name: "nextjs",
-      testIgnore: HERMETIC_TEST_IGNORE,
+      testIgnore: [...HERMETIC_TEST_IGNORE, "**/*.vite.spec.ts"],
       workers: 1,
       use: {
         baseURL: `http://localhost:${NEXTJS_PORT}`,

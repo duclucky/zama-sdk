@@ -11,7 +11,7 @@ const CI = !!process.env.CI;
 
 export default defineConfig<{}, WorkerFixtures>({
   testDir: "./tests",
-  testIgnore: HERMETIC_TEST_IGNORE,
+  testIgnore: [...HERMETIC_TEST_IGNORE, "**/*.vite.spec.ts"],
   outputDir: "./test-results/nextjs/",
   fullyParallel: false,
   forbidOnly: CI,

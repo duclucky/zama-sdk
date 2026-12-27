@@ -18,7 +18,7 @@ import { assertKeyVerification, keyVerificationChain } from "../chains/key-verif
 import { toFhevmChain } from "../chains/to-fhevm-chain";
 import type { FheChain } from "../chains/types";
 import { ConfigurationError } from "../errors";
-import { checkedPermit } from "./checked-permit";
+import { createPermitVerifier } from "./checked-permit";
 import { getAppliedWireRuntime, hasAppliedLocateFile } from "./applied-runtime";
 import type { LoggerService } from "../services/logger-service";
 import { type RelayerTelemetry, telemetryRequestOptions } from "../telemetry";
@@ -96,7 +96,7 @@ export interface FhevmRelayerConfig {
 export class FhevmRelayer implements RelayerSDK {
   readonly #chain: FheChain;
   readonly #base: FhevmBaseClient;
-  readonly #host;
+  readonly #checkPermit;
   readonly #decrypt: FhevmDecryptClient;
   readonly #encrypt: FhevmEncryptBackend;
   readonly #defaultOptions: Partial<FhevmRelayerOptions>;
@@ -132,7 +132,12 @@ export class FhevmRelayer implements RelayerSDK {
         },
       },
     };
-    this.#host = params.publicClient;
+    const makeBase = config.cleartext ? createFhevmCleartextBaseClient : createFhevmBaseClient;
+    const verifierClient = createPermitVerifier(params.publicClient, (publicClient) =>
+      makeBase({ ...params, publicClient }),
+    );
+    this.#base = verifierClient.base;
+    this.#checkPermit = verifierClient.check;
     this.#defaultOptions = {
       ...(auth !== undefined && { auth }),
       ...(timeout !== undefined && { timeout }),
@@ -156,11 +161,9 @@ export class FhevmRelayer implements RelayerSDK {
       fetchFheEncryptionKeyBytes: (parameters) => client.fetchFheEncryptionKeyBytes(parameters),
     });
     if (config.cleartext) {
-      this.#base = createFhevmCleartextBaseClient(params);
       this.#decrypt = createFhevmCleartextDecryptClient(params);
       this.#encrypt = withInlineInit(createFhevmCleartextEncryptClient(params));
     } else {
-      this.#base = createFhevmBaseClient(params);
       this.#decrypt = createFhevmDecryptClient(params);
       this.#encrypt = this.#buildEncryptBackend(config, params, {
         prefetchKey,
@@ -479,8 +482,7 @@ export class FhevmRelayer implements RelayerSDK {
   };
 
   signUnifiedDecryptionPermit: FhevmClient["signUnifiedDecryptionPermit"] = async (parameters) => {
-    await this.#base.init();
-    return checkedPermit(this.#host, await this.#base.signUnifiedDecryptionPermit(parameters));
+    return this.#checkPermit((client) => client.signUnifiedDecryptionPermit(parameters));
   };
 
   createUnsignedUnifiedDecryptionPermitEip712: NonNullable<
@@ -605,11 +607,11 @@ export class FhevmRelayer implements RelayerSDK {
    * ```
    */
   parseSignedDecryptionPermit: FhevmClient["parseSignedDecryptionPermit"] = async (parameters) => {
-    await this.#base.init();
     const { serializedPermit } = parameters;
     if (serializedPermit.version === 2) {
-      return checkedPermit(this.#host, await this.#base.parseSignedDecryptionPermit(parameters));
+      return this.#checkPermit((client) => client.parseSignedDecryptionPermit(parameters));
     }
+    await this.#base.init();
     return this.#base.parseSignedDecryptionPermit({
       ...parameters,
       serializedPermit: {

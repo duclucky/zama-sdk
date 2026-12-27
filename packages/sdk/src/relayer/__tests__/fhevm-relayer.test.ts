@@ -1,4 +1,5 @@
-import { decodeAbiParameters, slice } from "viem";
+import type { PublicClient } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as EncryptWorkerClientModule from "../../worker/encrypt-worker-client";
 
@@ -38,7 +39,7 @@ const clients = vi.hoisted(() => {
     baseClient,
     decryptClient,
     encryptClient,
-    createFhevmBaseClient: vi.fn(() => baseClient),
+    createFhevmBaseClient: vi.fn((_params: { publicClient: PublicClient }) => baseClient),
     createFhevmDecryptClient: vi.fn(() => decryptClient),
     createFhevmEncryptClient: vi.fn(() => encryptClient),
     createFhevmCleartextBaseClient: vi.fn(() => baseClient),
@@ -586,64 +587,21 @@ describe("FhevmRelayer permit signature normalization", () => {
   });
 
   test.each(["00", "01"])("preserves V2 contract signatures ending in %s", async (v) => {
-    const input = sig(v);
-    const request = vi.fn().mockImplementation(async ({ params }) => {
-      const [call] = params;
-      const [, bytes] = decodeAbiParameters(
-        [{ type: "bytes32" }, { type: "bytes" }],
-        slice(call.data, 4),
-      );
-      return (bytes === input ? "0x1626ba7e" : "0xffffffff") + "00".repeat(28);
-    });
-    const relayer = makeRelayer({
-      chain: { ...anvil, network: { on: vi.fn(), removeListener: vi.fn(), request } },
-    });
-    const serializedPermit = { ...permitWith(input), version: 2 };
-    const signed = {
-      ...serializedPermit,
-      eip712: {
-        domain: {
-          name: "Decryption",
-          version: "1",
-          chainId: anvil.id,
-          verifyingContract: CONTRACT,
-        },
-        primaryType: "UserDecryptRequestVerification",
-        types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
-        message: { userAddress: USER },
-      },
-    };
-    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(signed);
-    await relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never);
-    expect(request).toHaveBeenCalledOnce();
+    const serializedPermit = { ...permitWith(sig(v)), version: 2 };
+    const relayer = makeRelayer({ chain: anvil });
+    clients.baseClient.parseSignedDecryptionPermit.mockRejectedValueOnce(new Error("sentinel"));
+    await expect(
+      relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never),
+    ).rejects.toThrow("sentinel");
     expect(clients.baseClient.parseSignedDecryptionPermit).toHaveBeenCalledWith({
-      serializedPermit: { ...serializedPermit, signature: input },
+      serializedPermit: { ...serializedPermit, signature: sig(v) },
       transportKeyPair: {},
     });
   });
 
-  test("the V2 signer and parser report an unavailable ERC-1271 read", async () => {
-    const network = {
-      on: vi.fn(),
-      removeListener: vi.fn(),
-      request: vi.fn().mockRejectedValue(Object.assign(new Error("unavailable"), { code: 4001 })),
-    };
-    const relayer = makeRelayer({ chain: { ...anvil, network } });
-    const permit = {
-      ...permitWith("0x1234"),
-      version: 2,
-      eip712: {
-        domain: {
-          name: "Decryption",
-          version: "1",
-          chainId: anvil.id,
-          verifyingContract: CONTRACT,
-        },
-        primaryType: "UserDecryptRequestVerification",
-        types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
-        message: { userAddress: USER },
-      },
-    };
+  test("the V2 signer and parser require evidence when the backend forwards a contract proof", async () => {
+    const relayer = makeRelayer({ chain: anvil });
+    const permit = { ...permitWith("0x1234"), version: 2 };
     clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
     await expect(
       relayer.parseSignedDecryptionPermit({
@@ -655,25 +613,55 @@ describe("FhevmRelayer permit signature normalization", () => {
     await expect(relayer.signUnifiedDecryptionPermit({} as never)).rejects.toThrow(
       PermitCheckUnavailableError,
     );
-    expect(network.request.mock.calls[0]?.[0]).toMatchObject({
-      method: "eth_call",
-      params: [
-        expect.objectContaining({
-          to: USER,
-          gas: "0x3d090",
-          data: expect.stringMatching(/^0x1626ba7e/),
-        }),
-        "latest",
-      ],
+  });
+
+  test("a 65-byte V2 proof needs a matching EOA or an affirmative wallet check", async () => {
+    const owner = privateKeyToAccount(generatePrivateKey());
+    const request = vi.fn();
+    const relayer = makeRelayer({
+      chain: { ...anvil, network: { on: vi.fn(), removeListener: vi.fn(), request } },
     });
-    network.request.mockResolvedValue("0x" + "00".repeat(32));
-    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
-    await expect(
+    const eip712 = {
+      domain: { name: "Decryption", version: "1", chainId: anvil.id, verifyingContract: CONTRACT },
+      primaryType: "UserDecryptRequestVerification",
+      types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
+      message: { userAddress: owner.address },
+    } as const;
+    const permit = { version: 2, eip712, signature: await owner.signTypedData(eip712) };
+    clients.baseClient.signUnifiedDecryptionPermit.mockResolvedValueOnce(permit);
+    await expect(relayer.signUnifiedDecryptionPermit({} as never)).resolves.toBe(permit);
+    clients.baseClient.signUnifiedDecryptionPermit.mockResolvedValueOnce({
+      ...permit,
+      signature: sig("01"),
+    });
+    await expect(relayer.signUnifiedDecryptionPermit({} as never)).rejects.toThrow(
+      PermitCheckUnavailableError,
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("a successful ERC-1271 check cannot authorize a concurrent or later permit", async () => {
+    const request = vi.fn().mockResolvedValue("0x1626ba7e" + "00".repeat(28));
+    const network = { on: vi.fn(), removeListener: vi.fn(), request };
+    const relayer = makeRelayer({ chain: { ...anvil, network } });
+    const permit = { ...permitWith("0x1234"), version: 2 };
+    const parse = () =>
       relayer.parseSignedDecryptionPermit({
         serializedPermit: permit,
         transportKeyPair: {},
-      } as never),
-    ).rejects.toThrow(ConfigurationError);
+      } as never);
+    clients.baseClient.parseSignedDecryptionPermit
+      .mockImplementationOnce(async () => {
+        const [{ publicClient }] = clients.createFhevmBaseClient.mock.calls[0]!;
+        await publicClient.call({ to: USER, data: "0x1626ba7e" });
+        await expect(parse()).rejects.toThrow(PermitCheckUnavailableError);
+        return permit;
+      })
+      .mockResolvedValueOnce(permit)
+      .mockResolvedValueOnce(permit);
+    await expect(parse()).resolves.toBe(permit);
+    await expect(parse()).rejects.toThrow(PermitCheckUnavailableError);
+    expect(request).toHaveBeenCalledOnce();
   });
 
   test("does not mutate the caller's serialized permit", async () => {
