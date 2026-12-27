@@ -153,6 +153,7 @@ const myHardhat = {
   network: "http://localhost:8545",
   gatewayChainId: 10901,
   aclContractAddress: "0x...",
+  protocolConfigContractAddress: "0x...",
   kmsContractAddress: "0x...",
   inputVerifierContractAddress: "0x...",
   verifyingContractAddressDecryption: "0x...",
@@ -185,6 +186,7 @@ config := zama.SDKConfig{
 		GatewayChainID:                     &gatewayChainID,
 		RelayerURL:                         ptr(""),
 		ACLContractAddress:                 ptr("0x..."),
+		ProtocolConfigContractAddress:      ptr("0x..."),
 		KMSContractAddress:                 ptr("0x..."),
 		InputVerifierContractAddress:       ptr("0x..."),
 		VerifyingContractAddressDecryption: ptr("0x..."),
@@ -205,6 +207,7 @@ let mut chain = ChainConfig::new(12_345, "http://host.docker.internal:8545");
 chain.gateway_chain_id = Some(10_901);
 chain.relayer_url = Some(String::new());
 chain.acl_contract_address = Some("0x...".into());
+chain.protocol_config_contract_address = Some("0x...".into());
 chain.kms_contract_address = Some("0x...".into());
 chain.input_verifier_contract_address = Some("0x...".into());
 chain.verifying_contract_address_decryption = Some("0x...".into());
@@ -227,6 +230,7 @@ config.relayers = Some(BTreeMap::from([(
 
 | Field                                       | Source                                            |
 | ------------------------------------------- | ------------------------------------------------- |
+| `protocolConfigContractAddress`             | Deployed ProtocolConfig contract address          |
 | `aclContractAddress`                        | Deployed ACL contract address                     |
 | `executorAddress`                           | Deployed CleartextFHEVMExecutor contract address  |
 | `verifyingContractAddressDecryption`        | Decryption contract on the gateway chain          |
