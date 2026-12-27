@@ -1,10 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { zeroAddress } from "viem";
-import { chains } from "../configs";
+import { ConfigurationError } from "../../errors/relayer";
+import { chains, sepolia } from "../configs";
 import { assertKeyVerification, keyVerificationChain } from "../key-verification";
 import { toFhevmChain } from "../to-fhevm-chain";
 
 describe("chain presets", () => {
+  test("a custom deployment must supply a nonzero ProtocolConfig", () => {
+    const { protocolConfigContractAddress, ...custom } = sepolia;
+    expect(() => toFhevmChain(custom)).toThrow(ConfigurationError);
+    expect(() => toFhevmChain({ ...custom, protocolConfigContractAddress: zeroAddress })).toThrow(
+      ConfigurationError,
+    );
+    expect(toFhevmChain(sepolia).fhevm.contracts.protocolConfig.address).toBe(
+      protocolConfigContractAddress,
+    );
+  });
+
   test.each(Object.values(chains).map((chain) => [chain.id, chain] as const))(
     "preset %i is frozen",
     (_id, chain) => {

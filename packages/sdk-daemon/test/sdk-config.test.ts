@@ -65,6 +65,7 @@ test("custom chain overrides preserve addresses and can clear optional preset ad
           registryAddress: Buffer.alloc(0),
           executorAddress: Buffer.alloc(0),
           aclContractAddress: Buffer.alloc(20, 1),
+          protocolConfigContractAddress: Buffer.alloc(20, 3),
         },
       ],
     }),
@@ -74,7 +75,14 @@ test("custom chain overrides preserve addresses and can clear optional preset ad
     registryAddress: undefined,
     executorAddress: undefined,
     aclContractAddress: `0x${"01".repeat(20)}`,
+    protocolConfigContractAddress: `0x${"03".repeat(20)}`,
   });
+});
+test("a custom ACL cannot silently inherit a preset's ProtocolConfig", () => {
+  const config = ContextConfig.fromPartial({
+    chains: [{ ...preset, aclContractAddress: Buffer.alloc(20, 1) }],
+  });
+  expect(() => parseContextConfig(config)).toThrow(/ProtocolConfig address/);
 });
 test("a chain can set its KMSGeneration contract", () => {
   const config = parseContextConfig(

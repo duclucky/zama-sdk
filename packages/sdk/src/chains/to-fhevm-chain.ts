@@ -1,5 +1,6 @@
 import type { FhevmChain } from "@fhevm/sdk/chains";
 import { zeroAddress } from "viem";
+import { ConfigurationError } from "../errors/relayer";
 import type { FheChain } from "./types";
 
 /**
@@ -12,6 +13,10 @@ import type { FheChain } from "./types";
  * FHE runtime needs: contract addresses, relayer URL, and gateway.
  */
 export function toFhevmChain(chain: FheChain): FhevmChain {
+  const address = chain.protocolConfigContractAddress;
+  if (!address || address === zeroAddress) {
+    throw new ConfigurationError("Missing protocolConfigContractAddress.");
+  }
   return {
     id: chain.id,
     fhevm: {
@@ -19,8 +24,7 @@ export function toFhevmChain(chain: FheChain): FhevmChain {
         acl: { address: chain.aclContractAddress },
         inputVerifier: { address: chain.inputVerifierContractAddress },
         kmsVerifier: { address: chain.kmsContractAddress },
-        // Never borrow a different chain's ProtocolConfig when a custom preset omits it.
-        protocolConfig: { address: chain.protocolConfigContractAddress ?? zeroAddress },
+        protocolConfig: { address },
         kmsGeneration:
           chain.keyVerification && "contract" in chain.keyVerification
             ? { address: chain.keyVerification.contract }

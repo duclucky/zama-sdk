@@ -76,6 +76,10 @@ function customSepolia(): FheChain {
         process.env.NEXT_PUBLIC_ZAMA_KMS_GENERATION_ADDRESS,
       ),
     },
+    protocolConfigContractAddress: customEnvAddress(
+      "NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS",
+      process.env.NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS,
+    ),
     // Required: left unset, Sepolia's preset registry would list its tokens against this
     // environment's contracts.
     registryAddress: customEnvAddress(

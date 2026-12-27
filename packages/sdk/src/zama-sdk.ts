@@ -65,7 +65,7 @@ function assertDerivationSecretNotUnset(options: ZamaSDKOptions): void {
     return;
   }
   throw new ConfigurationError(
-    "transportKeyPairDerivationSecret was passed as undefined. Omit only for cleartext storage.",
+    "transportKeyPairDerivationSecret was passed as undefined. Check the environment variable.",
   );
 }
 

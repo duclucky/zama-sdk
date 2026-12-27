@@ -13,6 +13,7 @@ const validEnv = {
   NEXT_PUBLIC_ZAMA_DECRYPTION_ADDRESS: "0x4444444444444444444444444444444444444444",
   NEXT_PUBLIC_ZAMA_INPUT_VERIFICATION_ADDRESS: "0x5555555555555555555555555555555555555555",
   NEXT_PUBLIC_ZAMA_KMS_GENERATION_ADDRESS: "0x8888888888888888888888888888888888888888",
+  NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS: "0x6666666666666666666666666666666666666666",
   NEXT_PUBLIC_REGISTRY_ADDRESS: "0x7777777777777777777777777777777777777777",
 };
 
@@ -59,11 +60,12 @@ test.describe("NEXT_PUBLIC_ZAMA_ENV=custom", () => {
       expect(custom.keyVerification).toEqual({
         contract: validEnv.NEXT_PUBLIC_ZAMA_KMS_GENERATION_ADDRESS,
       });
+      expect(custom.protocolConfigContractAddress).toBe(
+        validEnv.NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS,
+      );
       // Every preset field is either set here or deliberately dropped: a field added to the
       // preset fails this until it is one or the other.
-      // The preset's token list describes the preset's registry, not the custom one.
-      // Legacy environments must never inherit the preset protocol config address.
-      const dropped = ["vaultRouterAddress", "tokenListUrl", "protocolConfigContractAddress"];
+      const dropped = ["vaultRouterAddress", "tokenListUrl"];
       expect(Object.keys(custom).sort()).toEqual(
         Object.keys(fheFor("sepolia", "default"))
           .filter((key) => !dropped.includes(key))
@@ -132,6 +134,12 @@ test.describe("NEXT_PUBLIC_ZAMA_ENV=custom", () => {
   test("requires every protocol address", { tag: ["@story:S-APP-4"] }, () => {
     expect(() => loadEnvironment({ NEXT_PUBLIC_ZAMA_ACL_ADDRESS: "" })).toThrow(
       /requires NEXT_PUBLIC_ZAMA_ACL_ADDRESS to be set/,
+    );
+  });
+
+  test("requires the protocol config address", { tag: ["@story:S-APP-4"] }, () => {
+    expect(() => loadEnvironment({ NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS: "" })).toThrow(
+      /requires NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS to be set/,
     );
   });
 

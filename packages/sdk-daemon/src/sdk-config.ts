@@ -94,6 +94,7 @@ function chain(value: ChainConfig): HttpChain {
         value.verifyingContractAddressInputVerification,
         address,
       ),
+      protocolConfigContractAddress: decodeOptional(value.protocolConfigContractAddress, address),
       auth: decodeOptional(value.auth, chainAuth),
       keyVerification: decodeOptional(value.keyVerification, keyVerification),
     }),
@@ -130,6 +131,13 @@ function chain(value: ChainConfig): HttpChain {
     verifyingContractAddressInputVerification: required(
       merged.verifyingContractAddressInputVerification,
       "input verification address",
+    ),
+    protocolConfigContractAddress: required(
+      value.protocolConfigContractAddress !== undefined ||
+        merged.aclContractAddress?.toLowerCase() === presets[id]?.aclContractAddress.toLowerCase()
+        ? merged.protocolConfigContractAddress
+        : undefined,
+      "ProtocolConfig address",
     ),
     registryAddress: merged.registryAddress,
   };

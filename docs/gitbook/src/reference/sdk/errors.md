@@ -148,7 +148,7 @@ Exactly seven error classes are retryable today: `RpcRateLimitError`, `RelayerRe
 | `TransportKeyPairChangedError`            | `TRANSPORT_KEY_PAIR_CHANGED`             | Transport key pair changed between `preparePermit` and `registerPermit`                                                                   |
 | `PreparedPermitChainMismatchError`        | `PREPARED_PERMIT_CHAIN_MISMATCH`         | The chain embedded in `prepared.eip712` doesn't match the chain `registerPermit` is running against                                       |
 | `PreparedPermitExpiredError`              | `PREPARED_PERMIT_EXPIRED`                | A prepared permit's validity window elapsed before its signature was registered                                                           |
-| `PermitCheckUnavailableError`             | `PERMIT_CHECK_UNAVAILABLE`               | The FHE backend could not check the stored permits; nothing was signed or removed                                                         |
+| `PermitCheckUnavailableError`             | `PERMIT_CHECK_UNAVAILABLE`               | Permit verification was unavailable. The SDK preserves stored permits                                                                     |
 | `RelayerRequestFailedError`               | `RELAYER_REQUEST_FAILED`                 | Relayer HTTP request failed                                                                                                               |
 | `NotEntitledError`                        | `NOT_ENTITLED`                           | Direct signer lacks ACL permission to decrypt this encrypted value (don't retry; delegated path → `DelegationNotPropagatedError`)         |
 | `RpcRateLimitError`                       | `RPC_RATE_LIMITED`                       | Consumer's RPC provider rate-limited an on-chain read (HTTP 429 / -32005; retry)                                                          |
@@ -566,7 +566,7 @@ matchZamaError(error, {
 
 **Code:** `PREPARED_PERMIT_EXPIRED`
 
-A prepared permit's validity window (`startTimestamp` + `durationDays`) elapsed before its signature was registered: the out-of-process signing ceremony took longer than the permit's lifetime.
+The prepared permit expired before registration. The expiry in seconds is `startTimestamp + durationDays * 86400` for V1 and `startTimestamp + durationSeconds` for V2.
 
 ```ts
 matchZamaError(error, {
@@ -580,9 +580,11 @@ matchZamaError(error, {
 
 **Code:** `PERMIT_CHECK_UNAVAILABLE`
 
-The FHE backend could not check the signatures of the stored permits, so the SDK cannot tell whether one already covers the request. Common causes: the backend failed to initialize (it reads the chain's protocol context and loads the decryption WASM module), or it runs on a different chain than the stored permits. Nothing was signed or removed, and `cause` holds the backend error, when there is one.
+The FHE backend could not check the signatures of the stored permits, so the SDK cannot tell whether one already covers the request. Common causes: the backend failed to initialize (it reads the chain's protocol context and loads the decryption WASM module), or it runs on a different chain than the stored permits. When checking stored permits, the SDK signs nothing and preserves those permits. The `cause` field holds the backend error when available.
 
 It is thrown by `grantPermit`, `grantDelegationPermit`, `hasPermit`, `hasDelegationPermit`, and by decrypts that need the relayer (values that are not cached and not zero), when stored permits exist for the scope. The grant methods also emit a `ZamaSDKEvents.PermitError` event carrying it.
+
+For V2, a wallet check can also be unavailable after signing, including during `registerPermit`. Retry registration with the same prepared permit and signature once the RPC recovers, provided the permit is still valid and its transport key has not changed.
 
 ```ts
 matchZamaError(error, {

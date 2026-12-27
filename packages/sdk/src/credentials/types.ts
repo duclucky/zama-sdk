@@ -121,15 +121,9 @@ export interface PreparePermitRequest {
  * {@link registerPermit} needs to verify and persist the signature an
  * out-of-process signer returns for it.
  *
- * Deliberately minimal: `chainId`, `contracts`, `startTimestamp`,
- * `durationDays`, and the transport public key are all readable off
- * {@link eip712}'s `domain`/`message` directly (and, once registered, off the
- * signature-verified payload). Carrying separate top-level copies would only
- * create two sources of truth that could disagree. Read them from `eip712`
- * for display/logging use.
- *
- * The version selects the signed message format. V2 uses allowedContracts
- * and durationSeconds and binds userAddress to the signing account.
+ * Read the chain ID from the EIP-712 domain and the start time and public key
+ * from the message. V1 signs `contractAddresses` and `durationDays`. V2 signs
+ * `allowedContracts`, `durationSeconds` and the signer's `userAddress`.
  */
 export interface PreparedPermit {
   /** V1 by default, or V2 when configured for direct self permits. */

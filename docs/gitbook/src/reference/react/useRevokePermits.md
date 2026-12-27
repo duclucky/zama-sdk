@@ -62,7 +62,7 @@ function RevokeAllButton() {
 
 `Address[] | void`
 
-Optional array of contract addresses. When provided, revokes permits on the current chain whose payload touches any listed address. When omitted, revokes all permits across all chains and delegators.
+Optional array of contract addresses. When provided, revokes direct permits for the configured version on the current chain whose payload touches any listed address. When omitted, revokes both versions for the signer across all chains and delegators.
 
 ```ts
 const { mutate: revokePermits } = useRevokePermits();

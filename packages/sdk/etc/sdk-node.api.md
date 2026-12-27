@@ -15,14 +15,15 @@ import { TypedValue } from '@fhevm/sdk/types';
 // @public
 export const anvil: Readonly<{
     readonly id: 31337;
-    readonly gatewayChainId: 10901;
+    readonly gatewayChainId: 100733346448153;
     readonly relayerUrl: "";
     readonly network: "http://127.0.0.1:8545";
     readonly aclContractAddress: "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D";
+    readonly protocolConfigContractAddress: "0x44aA028fd264C76BF4A8f8B4d8A5272f6AE25CAc";
     readonly inputVerifierContractAddress: "0x36772142b74871f255CbD7A3e89B401d3e45825f";
     readonly kmsContractAddress: "0x901F8942346f7AB3a01F6D7613119Bca447Bb030";
-    readonly verifyingContractAddressDecryption: "0x5ffdaAB0373E62E2ea2944776209aEf29E631A64";
-    readonly verifyingContractAddressInputVerification: "0x812b06e1CDCE800494b79fFE4f925A504a9A9810";
+    readonly verifyingContractAddressDecryption: "0xEaaA2FC6BC259dF015Aa7Dc8e59e0B67df622721";
+    readonly verifyingContractAddressInputVerification: "0x6189F6c0c3E40B4a3c72ec86262295D78d845297";
     readonly registryAddress: undefined;
     readonly executorAddress: "0xe3a9105a3a932253A70F126eb1E3b589C643dD24";
 }>;
@@ -187,14 +188,15 @@ export interface GenericStorage {
 // @public
 export const hardhat: Readonly<{
     readonly id: 31337;
-    readonly gatewayChainId: 10901;
+    readonly gatewayChainId: 100733346448153;
     readonly relayerUrl: "";
     readonly network: "http://127.0.0.1:8545";
     readonly aclContractAddress: "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D";
+    readonly protocolConfigContractAddress: "0x44aA028fd264C76BF4A8f8B4d8A5272f6AE25CAc";
     readonly inputVerifierContractAddress: "0x36772142b74871f255CbD7A3e89B401d3e45825f";
     readonly kmsContractAddress: "0x901F8942346f7AB3a01F6D7613119Bca447Bb030";
-    readonly verifyingContractAddressDecryption: "0x5ffdaAB0373E62E2ea2944776209aEf29E631A64";
-    readonly verifyingContractAddressInputVerification: "0x812b06e1CDCE800494b79fFE4f925A504a9A9810";
+    readonly verifyingContractAddressDecryption: "0xEaaA2FC6BC259dF015Aa7Dc8e59e0B67df622721";
+    readonly verifyingContractAddressInputVerification: "0x6189F6c0c3E40B4a3c72ec86262295D78d845297";
     readonly registryAddress: undefined;
     readonly executorAddress: "0xe3a9105a3a932253A70F126eb1E3b589C643dD24";
 }>;
@@ -202,16 +204,17 @@ export const hardhat: Readonly<{
 // @public
 export const hoodi: Readonly<{
     readonly id: 560048;
-    readonly gatewayChainId: 10901;
+    readonly gatewayChainId: 100733346448153;
     readonly relayerUrl: "";
     readonly network: "https://rpc.hoodi.ethpandaops.io";
-    readonly aclContractAddress: "0x6D3FAf6f86e1fF9F3B0831Dda920AbA1cBd5bd68";
-    readonly kmsContractAddress: "0x822BE20679CfAfdc352F05dEdfe12a07E912212e";
-    readonly inputVerifierContractAddress: "0xf3D9A51f32D9bC23E1eECb0fAbF1f1DA4d9Bba26";
-    readonly verifyingContractAddressDecryption: "0x5ffdaAB0373E62E2ea2944776209aEf29E631A64";
-    readonly verifyingContractAddressInputVerification: "0x812b06e1CDCE800494b79fFE4f925A504a9A9810";
-    readonly registryAddress: "0x1807aE2f693F8530DFB126D0eF98F2F2518F292f";
-    readonly executorAddress: "0xC316692627de536368d82e9121F1D44a550894E6";
+    readonly aclContractAddress: "0xC03f4C60d8486C6Be43fF5dD12bdC395357F9B5f";
+    readonly kmsContractAddress: "0x2ffab77C66a8C1956029C4cB9F69BF6C567C34CE";
+    readonly inputVerifierContractAddress: "0x5858a51C018958dc017e224da558f41E0Cf9D88B";
+    readonly verifyingContractAddressDecryption: "0xEaaA2FC6BC259dF015Aa7Dc8e59e0B67df622721";
+    readonly verifyingContractAddressInputVerification: "0x6189F6c0c3E40B4a3c72ec86262295D78d845297";
+    readonly protocolConfigContractAddress: "0x76B667103277ca7D5EA7dD58D8f65e2F21B998a6";
+    readonly registryAddress: "0xb7e64F5058c974E10DEcd1e5C3E6589Ee63e5e18";
+    readonly executorAddress: "0x99a173f222c87a6B9Ae5087aEA65E623DDd96B21";
 }>;
 
 // @public

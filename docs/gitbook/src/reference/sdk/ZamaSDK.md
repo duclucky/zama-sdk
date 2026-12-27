@@ -407,6 +407,7 @@ await sdk.permits.registerPermit(prepared, signature);
 - [`ConfigurationError`](errors.md#configurationerror) - `prepared` doesn't match the `PreparedPermit` shape (e.g. it crossed a process boundary and was corrupted)
 - [`PreparedPermitChainMismatchError`](errors.md#preparedpermitchainmismatcherror) - the chain embedded in `prepared.eip712` doesn't match the currently active chain
 - [`PreparedPermitExpiredError`](errors.md#preparedpermitexpirederror) - the permit's validity window has already elapsed
+- [`PermitCheckUnavailableError`](errors.md#permitcheckunavailableerror) - the V2 wallet check could not complete. Retry with the same valid permit and signature after RPC recovery.
 - [`TransportKeyPairChangedError`](errors.md#transportkeypairchangederror) - no transport key pair is stored for `prepared.signerAddress`, or it no longer matches the public key `prepared.eip712` was built against (e.g. a TTL expiry or eviction in between); call `preparePermit` again
 - [`SigningFailedError`](errors.md#signingfailederror) - the signature is invalid or malformed
 

@@ -3633,6 +3633,8 @@ The SDK uses `createConfig` to wire together chains, relayers, a provider, an op
 
 Import pre-configured chain objects from `@zama-fhe/sdk/chains`. Each chain includes contract addresses, relayer URLs, and chain IDs.
 
+For a custom deployment, set the host's nonzero ProtocolConfig address for FHE initialization. Use `protocolConfigContractAddress` in TypeScript, `ProtocolConfigContractAddress` in Go and `protocol_config_contract_address` in Rust. The daemon inherits this address from a preset only when the chain ID and ACL match. Set `NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS` for the React Wagmi example's custom Sepolia environment.
+
 
 ### Tab: Core SDK
 
@@ -6428,7 +6430,7 @@ Here is a quick reference for the most common errors and how to respond:
 | `INVALID_KEYPAIR`                   | `InvalidTransportKeyPairError`         | The transport key pair is stale. The SDK already evicted it: prompt for a fresh signature.                                                                                                                                                                                                                                    |
 | `KEYPAIR_EXPIRED`                   | `TransportKeyPairExpiredError`         | The transport key pair TTL has elapsed. Prompt for a fresh signature.                                                                                                                                                                                                                                                         |
 | `REVOKED_KMS_CONTEXT`               | `RevokedKmsContextError`               | The SDK already evicted the dead permit. With a `SigningFailedError` as `cause`, the re-grant failed and the scope's other permits were kept: establish a new permit (for offline permits, [re-prepare and register](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/guides/offline.md#offline-permits)). Otherwise retry after ~15 minutes (the on-chain validity check is cached). |
-| `PERMIT_CHECK_UNAVAILABLE`          | `PermitCheckUnavailableError`          | The stored permits could not be checked, so nothing was signed or removed. Don't prompt for a new permit: show the error with a retry action.                                                                                                                                                                                 |
+| `PERMIT_CHECK_UNAVAILABLE`          | `PermitCheckUnavailableError`          | Stored permits are preserved. A V2 check may fail after signing. Retry registration with the same valid permit and signature.                                                                                                                                                                                                 |
 | `NO_CIPHERTEXT`                     | `NoCiphertextError`                    | The relayer rejected the decryption request with HTTP 400. It does not mean the account has no balance: that reads as `0n`. The error message says what the relayer rejected.                                                                                                                                                 |
 | `RELAYER_REQUEST_FAILED`            | `RelayerRequestFailedError`            | Verify `relayerUrl` in your config. If using API key auth, check the `auth` option. On a 429, see "Retry transient failures" below.                                                                                                                                                                                           |
 | `RPC_RATE_LIMITED`                  | `RpcRateLimitError`                    | See "Retry transient failures" below -- consider a higher-throughput RPC endpoint.                                                                                                                                                                                                                                            |
@@ -12194,6 +12196,7 @@ await sdk.permits.registerPermit(prepared, signature);
 - [`ConfigurationError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#configurationerror) - `prepared` doesn't match the `PreparedPermit` shape (e.g. it crossed a process boundary and was corrupted)
 - [`PreparedPermitChainMismatchError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#preparedpermitchainmismatcherror) - the chain embedded in `prepared.eip712` doesn't match the currently active chain
 - [`PreparedPermitExpiredError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#preparedpermitexpirederror) - the permit's validity window has already elapsed
+- [`PermitCheckUnavailableError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#permitcheckunavailableerror) - the V2 wallet check could not complete. Retry with the same valid permit and signature after RPC recovery.
 - [`TransportKeyPairChangedError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#transportkeypairchangederror) - no transport key pair is stored for `prepared.signerAddress`, or it no longer matches the public key `prepared.eip712` was built against (e.g. a TTL expiry or eviction in between); call `preparePermit` again
 - [`SigningFailedError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#signingfailederror) - the signature is invalid or malformed
 
@@ -15056,7 +15059,7 @@ Exactly seven error classes are retryable today: `RpcRateLimitError`, `RelayerRe
 | `TransportKeyPairChangedError`            | `TRANSPORT_KEY_PAIR_CHANGED`             | Transport key pair changed between `preparePermit` and `registerPermit`                                                                   |
 | `PreparedPermitChainMismatchError`        | `PREPARED_PERMIT_CHAIN_MISMATCH`         | The chain embedded in `prepared.eip712` doesn't match the chain `registerPermit` is running against                                       |
 | `PreparedPermitExpiredError`              | `PREPARED_PERMIT_EXPIRED`                | A prepared permit's validity window elapsed before its signature was registered                                                           |
-| `PermitCheckUnavailableError`             | `PERMIT_CHECK_UNAVAILABLE`               | The FHE backend could not check the stored permits; nothing was signed or removed                                                         |
+| `PermitCheckUnavailableError`             | `PERMIT_CHECK_UNAVAILABLE`               | Permit verification was unavailable. The SDK preserves stored permits                                                                     |
 | `RelayerRequestFailedError`               | `RELAYER_REQUEST_FAILED`                 | Relayer HTTP request failed                                                                                                               |
 | `NotEntitledError`                        | `NOT_ENTITLED`                           | Direct signer lacks ACL permission to decrypt this encrypted value (don't retry; delegated path → `DelegationNotPropagatedError`)         |
 | `RpcRateLimitError`                       | `RPC_RATE_LIMITED`                       | Consumer's RPC provider rate-limited an on-chain read (HTTP 429 / -32005; retry)                                                          |
@@ -15474,7 +15477,7 @@ matchZamaError(error, {
 
 **Code:** `PREPARED_PERMIT_EXPIRED`
 
-A prepared permit's validity window (`startTimestamp` + `durationDays`) elapsed before its signature was registered: the out-of-process signing ceremony took longer than the permit's lifetime.
+The prepared permit expired before registration. The expiry in seconds is `startTimestamp + durationDays * 86400` for V1 and `startTimestamp + durationSeconds` for V2.
 
 ```ts
 matchZamaError(error, {
@@ -15488,9 +15491,11 @@ matchZamaError(error, {
 
 **Code:** `PERMIT_CHECK_UNAVAILABLE`
 
-The FHE backend could not check the signatures of the stored permits, so the SDK cannot tell whether one already covers the request. Common causes: the backend failed to initialize (it reads the chain's protocol context and loads the decryption WASM module), or it runs on a different chain than the stored permits. Nothing was signed or removed, and `cause` holds the backend error, when there is one.
+The FHE backend could not check the signatures of the stored permits, so the SDK cannot tell whether one already covers the request. Common causes: the backend failed to initialize (it reads the chain's protocol context and loads the decryption WASM module), or it runs on a different chain than the stored permits. When checking stored permits, the SDK signs nothing and preserves those permits. The `cause` field holds the backend error when available.
 
 It is thrown by `grantPermit`, `grantDelegationPermit`, `hasPermit`, `hasDelegationPermit`, and by decrypts that need the relayer (values that are not cached and not zero), when stored permits exist for the scope. The grant methods also emit a `ZamaSDKEvents.PermitError` event carrying it.
+
+For V2, a wallet check can also be unavailable after signing, including during `registerPermit`. Retry registration with the same prepared permit and signature once the RPC recovers, provided the permit is still valid and its transport key has not changed.
 
 ```ts
 matchZamaError(error, {
@@ -21049,7 +21054,7 @@ function RevokeAllButton() {
 
 `Address[] | void`
 
-Optional array of contract addresses. When provided, revokes permits on the current chain whose payload touches any listed address. When omitted, revokes all permits across all chains and delegators.
+Optional array of contract addresses. When provided, revokes direct permits for the configured version on the current chain whose payload touches any listed address. When omitted, revokes both versions for the signer across all chains and delegators.
 
 ```ts
 const { mutate: revokePermits } = useRevokePermits();
@@ -27172,7 +27177,7 @@ The relayer verifies this signature before re-encrypting any ciphertext. Without
 
 - **Immutable**: the signed contract addresses are part of the EIP-712 payload and cannot be edited after signing.
 - **Chunked**: each permit covers at most 10 contracts. When more are needed, the SDK chunks the addresses and requests one wallet signature per chunk.
-- **Chain-scoped**: stored under `(signerAddress, chainId, delegatorAddress)`, so permits on Sepolia never collide with permits on Mainnet, and direct permits never collide with delegated ones.
+- **Chain-scoped**: stored under `(signerAddress, chainId, delegatorAddress, permitVersion)`, so permits on Sepolia never collide with permits on Mainnet, and direct permits never collide with delegated ones.
 - **Additive**: calling `permits.grantPermit()` with new contracts signs additional permits for the uncovered subset only. Existing permits remain valid and are not re-signed.
 - **Time-bounded**: each permit records its creation timestamp and duration. Expired permits are pruned on next access.
 
@@ -27234,7 +27239,7 @@ This means users see fewer wallet popups over time. As they interact with more c
 
 Permits can be removed in two ways:
 
-- **Selective**: `sdk.permits.revokePermits(["0xTokenA"])` removes permits touching those contracts on the current chain. Other permits are untouched.
+- **Selective**: `sdk.permits.revokePermits(["0xTokenA"])` removes direct permits touching those contracts on the current chain for the configured permit version. Calling it without arguments clears both versions for this signer across all chains and delegators.
 - **Full wipe**: `sdk.permits.revokePermits()` removes all permits for the current signer across all chains and delegators. The transport key pair is not affected.
 
 For a complete "log out" that also removes the transport key pair, use `sdk.permits.clear()`. See the [ZamaSDK reference](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/ZamaSDK.md#permits-revokepermits) for the full API.

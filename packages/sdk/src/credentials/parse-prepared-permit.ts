@@ -3,7 +3,12 @@ import { parseSchema } from "../validation";
 import { PreparedPermitSchema } from "./schemas";
 import type { PreparedPermit } from "./types";
 
-/** Validates a prepared permit's shape; signature and expiry checks run during registration. */
+/**
+ * Validates the permit shape before registration checks the signature and expiry.
+ *
+ * @throws if a V2 permit has `delegatorAddress` at the top level or in the signed message.
+ *   {@link ConfigurationError}
+ */
 export function parsePreparedPermit(value: unknown): PreparedPermit {
   const permit = parseSchema(PreparedPermitSchema, value);
   if (

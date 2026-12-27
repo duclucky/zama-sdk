@@ -23,7 +23,7 @@ The relayer verifies this signature before re-encrypting any ciphertext. Without
 
 - **Immutable**: the signed contract addresses are part of the EIP-712 payload and cannot be edited after signing.
 - **Chunked**: each permit covers at most 10 contracts. When more are needed, the SDK chunks the addresses and requests one wallet signature per chunk.
-- **Chain-scoped**: stored under `(signerAddress, chainId, delegatorAddress)`, so permits on Sepolia never collide with permits on Mainnet, and direct permits never collide with delegated ones.
+- **Chain-scoped**: stored under `(signerAddress, chainId, delegatorAddress, permitVersion)`, so permits on Sepolia never collide with permits on Mainnet, and direct permits never collide with delegated ones.
 - **Additive**: calling `permits.grantPermit()` with new contracts signs additional permits for the uncovered subset only. Existing permits remain valid and are not re-signed.
 - **Time-bounded**: each permit records its creation timestamp and duration. Expired permits are pruned on next access.
 
@@ -83,7 +83,7 @@ Batch all contract addresses you expect to need into a single `permits.grantPerm
 
 Permits can be removed in two ways:
 
-- **Selective**: `sdk.permits.revokePermits(["0xTokenA"])` removes permits touching those contracts on the current chain. Other permits are untouched.
+- **Selective**: `sdk.permits.revokePermits(["0xTokenA"])` removes direct permits touching those contracts on the current chain for the configured permit version. Calling it without arguments clears both versions for this signer across all chains and delegators.
 - **Full wipe**: `sdk.permits.revokePermits()` removes all permits for the current signer across all chains and delegators. The transport key pair is not affected.
 
 For a complete "log out" that also removes the transport key pair, use `sdk.permits.clear()`. See the [ZamaSDK reference](../reference/sdk/ZamaSDK.md#permits-revokepermits) for the full API.

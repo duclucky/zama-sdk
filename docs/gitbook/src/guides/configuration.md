@@ -13,6 +13,8 @@ The SDK uses `createConfig` to wire together chains, relayers, a provider, an op
 
 Import pre-configured chain objects from `@zama-fhe/sdk/chains`. Each chain includes contract addresses, relayer URLs, and chain IDs.
 
+For a custom deployment, set the host's nonzero ProtocolConfig address for FHE initialization. Use `protocolConfigContractAddress` in TypeScript, `ProtocolConfigContractAddress` in Go and `protocol_config_contract_address` in Rust. The daemon inherits this address from a preset only when the chain ID and ACL match. Set `NEXT_PUBLIC_ZAMA_PROTOCOL_CONFIG_ADDRESS` for the React Wagmi example's custom Sepolia environment.
+
 {% tabs %}
 {% tab title="Core SDK" %}
 
