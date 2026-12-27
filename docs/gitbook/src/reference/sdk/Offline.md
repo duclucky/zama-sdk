@@ -68,7 +68,7 @@ preparePermit(request: PreparePermitRequest): Promise<PreparedPermit>
 
 Builds the unsigned EIP-712 typed data for a decryption permit, without signing it — the offline counterpart to [`permits.grantPermit`](./ZamaSDK.md#permits-grantpermit). Hand `prepared.eip712` to an out-of-process signer for `eth_signTypedData_v4`, then pass the returned signature to [`permits.registerPermit`](./ZamaSDK.md#permits-registerpermit).
 
-A permit is not a transaction: nothing is broadcast, and registering the signature is a local operation, not a relayer round-trip — so this is its own method rather than a `prepare()` request kind.
+Registration stores the signature locally without broadcasting a transaction. For V2 contract wallets it reads ERC-1271 over RPC. If verification returns `PermitCheckUnavailableError`, retry with the original signature after the connection recovers.
 
 ```ts
 const prepared = await sdk.offline.preparePermit({

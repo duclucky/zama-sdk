@@ -3,6 +3,10 @@ import type { ParseSignedDecryptionPermitReturnType } from "@fhevm/sdk/actions/c
 import type { FhevmBaseClient } from "./types";
 import { PermitCheckUnavailableError } from "../errors/credential";
 
+function unavailable(): never {
+  throw new PermitCheckUnavailableError("ERC-1271 check unavailable.");
+}
+
 // The backend rejects invalid proofs but forwards transport failures to KMS.
 // Observe its own ERC-1271 call so an inconclusive check cannot authorize local reuse.
 export function createPermitVerifier(
@@ -32,7 +36,7 @@ export function createPermitVerifier(
       }
       busy = true;
       try {
-        await base.init();
+        await base.init().catch(unavailable);
         const permit = await run(base);
         if (!verified && permit.version === 2) {
           const { signature, eip712 } = permit;
@@ -45,7 +49,7 @@ export function createPermitVerifier(
               address: eip712.message.userAddress,
             }).catch(() => false))
           ) {
-            throw new PermitCheckUnavailableError("ERC-1271 check unavailable.");
+            unavailable();
           }
         }
         return permit;

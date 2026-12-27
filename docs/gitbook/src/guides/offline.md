@@ -491,7 +491,7 @@ Policy approval can take hours or days. The cryptographic proofs tolerate that, 
 
 ## Offline permits
 
-A decryption [permit](../concepts/permit-model.md) is not a transaction — nothing is broadcast, and registering the signature is a local operation — so it gets its own two-step flow instead of a `prepare` kind: `sdk.offline.preparePermit` builds the unsigned EIP-712 typed data, and `sdk.permits.registerPermit` verifies and persists the signature the custodian returns.
+Signing a decryption [permit](../concepts/permit-model.md) can happen offline. `sdk.offline.preparePermit` builds the EIP-712 typed data. After the custodian signs, `sdk.permits.registerPermit` verifies and stores the signature without broadcasting a transaction. V2 contract wallets require an ERC-1271 RPC read. If the SDK reports `PermitCheckUnavailableError`, retry the same registration when connectivity returns.
 
 {% tabs %}
 {% tab title="Core SDK" %}

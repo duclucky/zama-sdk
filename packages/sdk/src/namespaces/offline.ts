@@ -56,9 +56,8 @@ export class Offline {
    * EIP-712 typed data plus everything `sdk.permits.registerPermit` needs to
    * verify and persist the signature an out-of-process signer returns for it.
    *
-   * Not a `prepare()` transaction kind: a permit is not a transaction —
-   * nothing is broadcast, and registering the signature is a local operation,
-   * not a relayer round-trip.
+   * Registration stores the verified signature locally without broadcasting
+   * a transaction. V2 contract wallets require an ERC-1271 read over RPC.
    *
    * Signer-optional, like {@link prepare}: `request.signer` is an explicit
    * address, not a connected wallet account. Building the typed data still

@@ -163,22 +163,21 @@ test("V2 rejects a future start or a different verifier on the same chain", asyn
   }
 });
 
-test("an unavailable wallet check retains the permit and never prompts for another signature", async ({
+test("an unavailable check in a multi-permit scope preserves both records on retry", async ({
   createCredentialService,
   relayer,
   signer,
 }) => {
   enableV2(relayer);
   const service = createCredentialService({ permitVersion: 2 });
-  const prepared = await service.preparePermit(request);
-  await service.batchRegisterPermits([{ prepared, signature }]);
+  const first = await service.preparePermit(request);
+  const second = await service.preparePermit({ ...request, contracts: [user] });
+  await service.batchRegisterPermits([first, second].map((prepared) => ({ prepared, signature })));
   const unavailable = new PermitCheckUnavailableError("Wallet RPC timed out");
-  vi.mocked(relayer.parseSignedDecryptionPermit)
-    .mockRejectedValueOnce(unavailable)
-    .mockRejectedValueOnce(unavailable);
-  await expect(service.hasPermit([contract])).rejects.toBe(unavailable);
-  await expect(service.grantPermit([contract], { signer: user })).rejects.toBe(unavailable);
-  expect(await service.hasPermit([contract])).toBe(true);
+  vi.mocked(relayer.parseSignedDecryptionPermit).mockRejectedValueOnce(unavailable);
+  await expect(service.grantPermit([contract, user], { signer: user })).rejects.toBe(unavailable);
+  const grant = await service.grantPermit([contract, user], { signer: user });
+  expect(grant.permissions).toHaveLength(2);
   expect(signer.signTypedData).not.toHaveBeenCalled();
 });
 

@@ -7278,7 +7278,7 @@ Policy approval can take hours or days. The cryptographic proofs tolerate that, 
 
 ## Offline permits
 
-A decryption [permit](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/concepts/permit-model.md) is not a transaction — nothing is broadcast, and registering the signature is a local operation — so it gets its own two-step flow instead of a `prepare` kind: `sdk.offline.preparePermit` builds the unsigned EIP-712 typed data, and `sdk.permits.registerPermit` verifies and persists the signature the custodian returns.
+Signing a decryption [permit](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/concepts/permit-model.md) can happen offline. `sdk.offline.preparePermit` builds the EIP-712 typed data. After the custodian signs, `sdk.permits.registerPermit` verifies and stores the signature without broadcasting a transaction. V2 contract wallets require an ERC-1271 RPC read. If the SDK reports `PermitCheckUnavailableError`, retry the same registration when connectivity returns.
 
 
 ### Tab: Core SDK
@@ -16683,7 +16683,7 @@ preparePermit(request: PreparePermitRequest): Promise<PreparedPermit>
 
 Builds the unsigned EIP-712 typed data for a decryption permit, without signing it — the offline counterpart to [`permits.grantPermit`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/ZamaSDK.md#permits-grantpermit). Hand `prepared.eip712` to an out-of-process signer for `eth_signTypedData_v4`, then pass the returned signature to [`permits.registerPermit`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/ZamaSDK.md#permits-registerpermit).
 
-A permit is not a transaction: nothing is broadcast, and registering the signature is a local operation, not a relayer round-trip — so this is its own method rather than a `prepare()` request kind.
+Registration stores the signature locally without broadcasting a transaction. For V2 contract wallets it reads ERC-1271 over RPC. If verification returns `PermitCheckUnavailableError`, retry with the original signature after the connection recovers.
 
 ```ts
 const prepared = await sdk.offline.preparePermit({
@@ -27190,7 +27190,7 @@ The relayer verifies this signature before re-encrypting any ciphertext. Without
 ### Returning visit
 
 1. Page loads → SDK reads permits from storage.
-2. The SDK checks each stored permit's signature locally (the first check of a session initializes the FHE backend) and removes permits that fail the check or have expired. If the check cannot run, for example because the FHE backend fails to initialize, the SDK keeps the stored permits, signs nothing and throws a [`PermitCheckUnavailableError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#permitcheckunavailableerror).
+2. The SDK initializes the FHE backend on first use and checks each stored signature. It recovers EOA signers locally and reads V2 contract wallets through ERC-1271 on the host chain. It removes rejected and expired permits. If the check cannot run, for example because the FHE backend fails to initialize, the SDK keeps the stored permits, signs nothing and throws a [`PermitCheckUnavailableError`](https://raw.githubusercontent.com/zama-ai/sdk/beta/docs/gitbook/src/reference/sdk/errors.md#permitcheckunavailableerror).
 3. If the remaining permits cover the requested contracts: ready, no wallet popup. Otherwise the SDK signs a permit for the uncovered contracts, as in [New contract coverage](#new-contract-coverage).
 
 ### New contract coverage

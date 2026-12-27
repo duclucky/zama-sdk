@@ -589,14 +589,13 @@ export class FhevmRelayer implements RelayerSDK {
   };
 
   /**
-   * Rebuilds a signed permit from its serialized form and validates it: checks
-   * the EIP-712 structure, recovers the signer locally against the chain's
-   * EIP-712 domain, and confirms the permit's public key matches
-   * `transportKeyPair`. Does not check the validity window. Reverse of
-   * {@link serializeSignedDecryptionPermit}.
+   * Validates the signed EIP-712 payload and its transport key. EOA recovery
+   * runs locally. V2 contract wallets require an ERC-1271 read on the host.
+   * The caller checks the validity window.
    *
-   * @throws if the permit is malformed, its signature does not recover to the
-   *   signer, or its public key does not match `transportKeyPair`.
+   * @throws if the permit is malformed, the signature is rejected, or the
+   *   public key does not match `transportKeyPair`.
+   * @throws if V2 verification is unavailable. {@link PermitCheckUnavailableError}
    *
    * @example
    * ```ts

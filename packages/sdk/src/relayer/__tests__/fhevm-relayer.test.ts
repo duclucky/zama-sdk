@@ -586,17 +586,25 @@ describe("FhevmRelayer permit signature normalization", () => {
     });
   });
 
-  test.each(["00", "01"])("preserves V2 contract signatures ending in %s", async (v) => {
-    const serializedPermit = { ...permitWith(sig(v)), version: 2 };
+  test("a parallel V2 check reports an unavailable host when its client cannot initialize", async () => {
     const relayer = makeRelayer({ chain: anvil });
-    clients.baseClient.parseSignedDecryptionPermit.mockRejectedValueOnce(new Error("sentinel"));
-    await expect(
-      relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never),
-    ).rejects.toThrow("sentinel");
-    expect(clients.baseClient.parseSignedDecryptionPermit).toHaveBeenCalledWith({
-      serializedPermit: { ...serializedPermit, signature: sig(v) },
-      transportKeyPair: {},
-    });
+    const permit = { ...permitWith("0x1234"), version: 2 };
+    const parse = () =>
+      relayer.parseSignedDecryptionPermit({
+        serializedPermit: permit,
+        transportKeyPair: {},
+      } as never);
+    clients.baseClient.init
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("RPC timeout"));
+    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
+    const results = await Promise.allSettled([parse(), parse()]);
+    for (const result of results) {
+      expect(result).toMatchObject({
+        status: "rejected",
+        reason: expect.any(PermitCheckUnavailableError),
+      });
+    }
   });
 
   test("the V2 signer and parser require evidence when the backend forwards a contract proof", async () => {

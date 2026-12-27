@@ -41,7 +41,7 @@ The relayer verifies this signature before re-encrypting any ciphertext. Without
 ### Returning visit
 
 1. Page loads → SDK reads permits from storage.
-2. The SDK checks each stored permit's signature locally (the first check of a session initializes the FHE backend) and removes permits that fail the check or have expired. If the check cannot run, for example because the FHE backend fails to initialize, the SDK keeps the stored permits, signs nothing and throws a [`PermitCheckUnavailableError`](../reference/sdk/errors.md#permitcheckunavailableerror).
+2. The SDK initializes the FHE backend on first use and checks each stored signature. It recovers EOA signers locally and reads V2 contract wallets through ERC-1271 on the host chain. It removes rejected and expired permits. If the check cannot run, for example because the FHE backend fails to initialize, the SDK keeps the stored permits, signs nothing and throws a [`PermitCheckUnavailableError`](../reference/sdk/errors.md#permitcheckunavailableerror).
 3. If the remaining permits cover the requested contracts: ready, no wallet popup. Otherwise the SDK signs a permit for the uncovered contracts, as in [New contract coverage](#new-contract-coverage).
 
 ### New contract coverage
