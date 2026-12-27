@@ -16,6 +16,7 @@ line_length = 120
 remappings_generate = false
 
 [dependencies]
+"fhevm-mocks" = { version = "0.14.0", git = "https://github.com/zama-ai/fhevm-mocks", tag = "v0.14.0" }
 "protocol-apps" = { version = "3.2.0", git = "https://github.com/zama-ai/protocol-apps", tag = "v3.2.0" }
 # Must match the versions protocol-apps builds the wrapper and registry with.
 "@fhevm-solidity" = "0.13.0"

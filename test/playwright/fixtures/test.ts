@@ -14,6 +14,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
+import { keepChainAheadOfWallClock } from "./anvil-clock";
 import { DEPLOYED, testErc20Abi } from "./deployments";
 import { MINTED, NEXTJS_ANVIL_PORT, TEST_PRIVATE_KEY } from "./constants";
 
@@ -93,6 +94,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use({ cUSDT, cUSDC });
   },
   page: async ({ page, privateKey, account, viemClient, contracts }, use) => {
+    await keepChainAheadOfWallClock(viemClient);
     // Mint ERC-20 tokens to the test account before snapshotting, so every test
     // starts from a funded state regardless of what the deploy script did.
     const nonce = await viemClient.getTransactionCount({ address: account.address });

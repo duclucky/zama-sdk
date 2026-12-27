@@ -6,12 +6,21 @@ local anvil chain for the SDK tests. Both come from the
 `v3.2.0`, imported through the Soldeer dependency `protocol-apps`. Keep the
 pin on the release that is live on mainnet and Sepolia.
 
-The other Soldeer dependencies (`@fhevm-solidity`, OpenZeppelin contracts and
+The wrapper's Soldeer dependencies (`@fhevm-solidity`, OpenZeppelin contracts and
 upgradeable contracts, OpenZeppelin confidential contracts, `forge-std`,
 `@encrypted-types`) use the versions in the release's
 `contracts/wrapper/foundry.toml` default profile. The compiler settings differ
 from upstream, so the local bytecode differs from mainnet while the ABI and
 behavior match.
+
+## Local cleartext host
+
+The Playwright Anvil fixtures use the precompiled v14 host in
+[`fhevm-mocks`](https://github.com/zama-ai/fhevm-mocks/tree/v0.14.0).
+Run `pnpm contracts:install` after switching branches. The host version must
+match the cleartext methods in `@fhevm/sdk`. When updating it, check the
+gateway chain ID, verifying contracts and ProtocolConfig in the local preset.
+The private v13 source submodule is optional for these fixtures.
 
 ## Bump protocol-apps
 

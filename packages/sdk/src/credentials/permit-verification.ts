@@ -7,7 +7,7 @@ import type { RelayerSDK } from "../relayer/types";
 import { ConfigurationError } from "../errors/relayer";
 import { checksum } from "../schemas/primitives";
 import { isInvalidTransportKeyPairMessage } from "../utils/error";
-import type { PermissionScope } from "./storage-keys";
+import { permissionScopeKey, type PermissionScope } from "./storage-keys";
 import type { Permission, SerializedPermit, StoredTransportKeyPair } from "./types";
 import {
   normalizeAddresses,
@@ -88,15 +88,6 @@ export async function verifySignedPermit(
   };
 }
 
-function sameScope(a: PermissionScope, b: PermissionScope): boolean {
-  return (
-    (a.version ?? 1) === (b.version ?? 1) &&
-    a.signerAddress === b.signerAddress &&
-    a.chainId === b.chainId &&
-    a.delegatorAddress === b.delegatorAddress
-  );
-}
-
 /**
  * Parse `keypair` through the FHE backend, typing a rejection of the key pair itself.
  *
@@ -151,11 +142,14 @@ export async function checkStoredPermits(
     }
     throw new PermitCheckUnavailableError(`Permit check unavailable: ${reason}`, { cause: error });
   }
+  const expectedKey = permissionScopeKey(scope);
   const results = await Promise.all(
     permissions.map(async ({ serializedPermit }): Promise<Permission | null> => {
       try {
         const signed = await verifySignedPermit(relayer, serializedPermit, transportKeyPair);
-        return sameScope(signed.scope, scope) ? { serializedPermit, ...signed.coverage } : null;
+        return permissionScopeKey(signed.scope) === expectedKey
+          ? { serializedPermit, ...signed.coverage }
+          : null;
       } catch (error) {
         if (error instanceof PermitCheckUnavailableError) {
           throw error;

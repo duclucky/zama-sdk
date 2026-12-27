@@ -30,7 +30,7 @@ export interface FheChain<TId extends number = number> {
   readonly network: EIP1193Provider | string;
   /** Address of the ACL (access-control list) contract. */
   readonly aclContractAddress: Address;
-  /** ProtocolConfig address for chains running protocol 0.14 or later. */
+  /** ProtocolConfig address read during host discovery, including on local cleartext deployments. */
   readonly protocolConfigContractAddress?: Address;
   /** Address of the KMS verifier contract. */
   readonly kmsContractAddress: Address;

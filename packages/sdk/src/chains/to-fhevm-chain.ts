@@ -19,7 +19,7 @@ export function toFhevmChain(chain: FheChain): FhevmChain {
         acl: { address: chain.aclContractAddress },
         inputVerifier: { address: chain.inputVerifierContractAddress },
         kmsVerifier: { address: chain.kmsContractAddress },
-        // Pre-0.14 chains do not read ProtocolConfig. Never borrow a different chain's address.
+        // Never borrow a different chain's ProtocolConfig when a custom preset omits it.
         protocolConfig: { address: chain.protocolConfigContractAddress ?? zeroAddress },
         kmsGeneration:
           chain.keyVerification && "contract" in chain.keyVerification

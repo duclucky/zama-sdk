@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { zeroAddress } from "viem";
 import { chains } from "../configs";
 import { assertKeyVerification, keyVerificationChain } from "../key-verification";
 import { toFhevmChain } from "../to-fhevm-chain";
@@ -14,6 +15,13 @@ describe("chain presets", () => {
   test("the chains map is frozen", () => {
     expect(Object.isFrozen(chains)).toBe(true);
   });
+
+  test.each(Object.values(chains).map((chain) => [chain.id, chain] as const))(
+    "preset %i resolves a nonzero ProtocolConfig for host discovery",
+    (_id, chain) => {
+      expect(toFhevmChain(chain).fhevm.contracts.protocolConfig.address).not.toBe(zeroAddress);
+    },
+  );
 
   test.each(
     Object.values(chains)

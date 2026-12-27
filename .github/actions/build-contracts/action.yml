@@ -10,7 +10,7 @@ description: >-
 
 inputs:
   fhevm:
-    description: Fetch and build the fhevm host contracts (needed only by the Playwright E2E deploy).
+    description: Check the pinned v13 host source build alongside the v14 Playwright fixtures.
     default: "false"
   fhevm-app-client-id:
     description: Client ID of the GitHub App used to fetch the fhevm submodule. Required when `fhevm` is "true".
@@ -70,9 +70,7 @@ runs:
       shell: bash
       run: cd contracts && GIT_LFS_SKIP_SMUDGE=1 forge soldeer install
 
-    # Mirrors the `fhevm:install` + `fhevm:build` package.json scripts — the
-    # cleartext FHEVM host contracts the e2e cleartext deploy depends on. Rebuilt
-    # on every run because its outputs are not cached (see above).
+    # Keep checking the pinned v13 sources. Playwright deploys the v14 Soldeer dependency.
     - name: Build fhevm host contracts
       if: inputs.fhevm == 'true'
       shell: bash

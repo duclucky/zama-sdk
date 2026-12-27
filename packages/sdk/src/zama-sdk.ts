@@ -65,7 +65,7 @@ function assertDerivationSecretNotUnset(options: ZamaSDKOptions): void {
     return;
   }
   throw new ConfigurationError(
-    "transportKeyPairDerivationSecret was passed as undefined. Check the environment variable. Omit only for cleartext storage.",
+    "transportKeyPairDerivationSecret was passed as undefined. Omit only for cleartext storage.",
   );
 }
 
@@ -86,7 +86,7 @@ function assertDerivationSecretHeadless(secret: string | Uint8Array | undefined)
     return;
   }
   throw new ConfigurationError(
-    "transportKeyPairDerivationSecret is supported in headless environments only (CLI tools, servers, agents). On other platforms delegate at-rest security to storage.",
+    "Use transportKeyPairDerivationSecret in headless environments only (CLI tools, servers, agents). Otherwise delegate at-rest security to storage.",
   );
 }
 

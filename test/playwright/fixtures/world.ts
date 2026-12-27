@@ -43,6 +43,7 @@ import {
   toAccount,
 } from "viem/accounts";
 import { foundry } from "viem/chains";
+import { keepChainAheadOfWallClock } from "./anvil-clock";
 import { NODE_ANVIL_PORT, WORLD_ANVIL_BASE_PORT } from "./constants";
 import { DEPLOYED, testErc20Abi } from "./deployments";
 
@@ -408,6 +409,7 @@ export const worldTest = base.extend<WorldFixtures, WorldWorkerFixtures>({
   ],
   world: async ({ worldRpcUrl }, use) => {
     const world = new World(worldRpcUrl);
+    await keepChainAheadOfWallClock(world.admin);
     const id = await world.admin.snapshot();
     await use(world);
     world.dispose();

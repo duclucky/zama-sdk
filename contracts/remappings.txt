@@ -3,5 +3,6 @@
 @openzeppelin/contracts-upgradeable/=dependencies/@openzeppelin-contracts-upgradeable-5.1.0/
 @openzeppelin/contracts/=dependencies/@openzeppelin-contracts-5.1.0/
 encrypted-types/=dependencies/@encrypted-types-0.0.4/
+fhevm-mocks/=dependencies/fhevm-mocks-0.14.0/
 forge-std/=dependencies/forge-std-1.14.0/src/
 protocol-apps/=dependencies/protocol-apps-3.2.0/contracts/

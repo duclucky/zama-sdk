@@ -28,7 +28,7 @@ export const NETWORKS = {
   hoodi: {
     chainIdHex: "0x88bb0", // 560048
     rpc: "**/rpc.hoodi.ethpandaops.io**",
-    registry: "0x1807aE2f693F8530DFB126D0eF98F2F2518F292f",
+    registry: "0xb7e64F5058c974E10DEcd1e5C3E6589Ee63e5e18",
     // No token list: the SDK reads the registry's on-chain enumeration.
     tokenList: null,
   },

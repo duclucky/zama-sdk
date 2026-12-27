@@ -444,17 +444,15 @@ export class CredentialService {
         prefix,
       );
     }
-    const startTimestamp = Number(message.startTimestamp);
-    const durationDays =
-      parsed.version === 2
-        ? Number(message.durationSeconds) / SECONDS_PER_DAY
-        : Number(message.durationDays);
-    if (nowSeconds() >= startTimestamp + durationDays * SECONDS_PER_DAY) {
+    const expiresAt =
+      Number(message.startTimestamp) +
+      (parsed.version === 2
+        ? Number(message.durationSeconds)
+        : Number(message.durationDays) * SECONDS_PER_DAY);
+    if (nowSeconds() >= expiresAt) {
       throw this.#failPermit(
         "registerPermit",
-        new PreparedPermitExpiredError(
-          `registerPermit: permit expired at ${startTimestamp + durationDays * SECONDS_PER_DAY}. Prepare it again.`,
-        ),
+        new PreparedPermitExpiredError(`registerPermit: expired at ${expiresAt}. Prepare again.`),
         prefix,
       );
     }
@@ -473,7 +471,7 @@ export class CredentialService {
     );
     if (keypair === null || keypair.publicKey !== message.publicKey) {
       throw new TransportKeyPairChangedError(
-        `${prefix}registerPermit: transport key pair changed. Prepare the permit again.`,
+        `${prefix}registerPermit: transport key pair changed. Prepare again.`,
       );
     }
 
