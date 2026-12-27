@@ -12,6 +12,8 @@ import { ContractFunctionReturnType } from 'viem';
 import { createFhevmClient } from '@fhevm/sdk/viem';
 import { CreateUnsignedLegacyDecryptionPermitEip712Parameters } from '@fhevm/sdk/actions/base';
 import { CreateUnsignedLegacyDecryptionPermitEip712ReturnType } from '@fhevm/sdk/actions/base';
+import { CreateUnsignedUnifiedDecryptionPermitEip712Parameters } from '@fhevm/sdk/actions/base';
+import { CreateUnsignedUnifiedDecryptionPermitEip712ReturnType } from '@fhevm/sdk/actions/base';
 import { EIP1193Provider } from 'viem';
 import { Eip712Like } from '@fhevm/sdk/types';
 import { Hex } from 'viem';
@@ -445,6 +447,7 @@ export interface FheChain<TId extends number = number> {
     readonly keyVerification?: FheKeyVerification | undefined;
     readonly kmsContractAddress: Address;
     readonly network: EIP1193Provider | string;
+    readonly protocolConfigContractAddress?: Address;
     readonly registryAddress: Address | undefined;
     readonly relayerUrl: string;
     readonly tokenListUrl?: string | undefined;
@@ -715,7 +718,7 @@ export interface PreparedFor<K extends TransactionKind> extends PreparedTransact
 export interface PreparedPermit {
     eip712: SerializedPermitEip712;
     signerAddress: ChecksummedAddress;
-    version: 1;
+    version: 1 | 2;
 }
 
 // @public
@@ -812,7 +815,9 @@ export interface RelayerRequestOptions extends Pick<FhevmRelayerOptions, "signal
 export interface RelayerSDK extends Pick<FhevmClient, "encryptValue" | "encryptValues" | "decryptPublicValue" | "decryptPublicValues" | "decryptPublicValuesWithSignatures" | "decryptValue" | "decryptValues" | "decryptValuesFromPairs" | "fetchFheEncryptionKeyBytes" | "generateTransportKeyPair" | "serializeTransportKeyPair" | "serializeSignedDecryptionPermit" | "signDecryptionPermit" | "parseTransportKeyPair" | "parseSignedDecryptionPermit"> {
     chain: FheChain;
     createUnsignedLegacyDecryptionPermitEip712(parameters: CreateUnsignedLegacyDecryptionPermitEip712Parameters): Promise<CreateUnsignedLegacyDecryptionPermitEip712ReturnType>;
+    createUnsignedUnifiedDecryptionPermitEip712?(parameters: CreateUnsignedUnifiedDecryptionPermitEip712Parameters): Promise<CreateUnsignedUnifiedDecryptionPermitEip712ReturnType>;
     dispose?(): void;
+    signUnifiedDecryptionPermit?: FhevmClient["signUnifiedDecryptionPermit"];
 }
 
 // @public
@@ -1355,6 +1360,7 @@ export type ZamaConfig = {
     readonly permitStorage: GenericStorage;
     readonly transportKeyPairTTL: number;
     readonly permitTTL: number;
+    readonly permitVersion?: 1 | 2;
     readonly clearCredentialsOnWalletChange: boolean;
     readonly transportKeyPairScope: string | undefined;
     readonly registryTTL: number;

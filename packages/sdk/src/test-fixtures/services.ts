@@ -77,6 +77,7 @@ export const serviceFixtures: FixturesOf<ServiceFixtures, ServiceDeps> = {
         signer: config.signer ?? signer,
         transportKeyPairTTL: config.transportKeyPairTTL ?? 86400,
         permitTTL: config.permitTTL ?? 1,
+        permitVersion: config.permitVersion ?? 1,
         storage: config.storage ?? storage,
         permitStorage: config.permitStorage,
         scope: config.scope,

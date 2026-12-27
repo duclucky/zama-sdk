@@ -202,6 +202,7 @@ export interface FheChain<TId extends number = number> {
     readonly keyVerification?: FheKeyVerification | undefined;
     readonly kmsContractAddress: Address;
     readonly network: EIP1193Provider | string;
+    readonly protocolConfigContractAddress?: Address;
     readonly registryAddress: Address | undefined;
     readonly relayerUrl: string;
     readonly tokenListUrl?: string | undefined;
@@ -511,6 +512,7 @@ export type ZamaConfig = {
     readonly permitStorage: GenericStorage;
     readonly transportKeyPairTTL: number;
     readonly permitTTL: number;
+    readonly permitVersion?: 1 | 2;
     readonly clearCredentialsOnWalletChange: boolean;
     readonly transportKeyPairScope: string | undefined;
     readonly registryTTL: number;
@@ -528,6 +530,7 @@ export interface ZamaConfigBase<TChains extends AtLeastOneChain = AtLeastOneChai
     onEvent?: ZamaSDKEventListener;
     permitStorage?: GenericStorage;
     permitTTL?: number;
+    permitVersion?: 1 | 2;
     registryTTL?: number;
     relayers: { [K in TChains[number]["id"]]: RelayerConfig; };
     runtime?: FhevmRuntimeConfig;

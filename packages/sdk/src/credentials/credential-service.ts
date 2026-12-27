@@ -38,7 +38,8 @@ import {
   sortedUnion,
   uncoveredContracts,
 } from "./permissions";
-import { Eip712Schema, PermitTTLSchema, SerializedPermitSchema } from "./schemas";
+import { preparePermits } from "./prepare-permits";
+import { SerializedPermitSchema } from "./schemas";
 import { permissionScopeKey, type PermissionScope } from "./storage-keys";
 import type {
   GrantPermitOptions,
@@ -50,13 +51,7 @@ import type {
   SignedPreparedPermit,
   StoredTransportKeyPair,
 } from "./types";
-import {
-  MAX_CONTRACTS_PER_PERMIT,
-  normalizeAddresses,
-  nowSeconds,
-  SECONDS_PER_DAY,
-  toJsonSafeEip712,
-} from "./utils";
+import { MAX_CONTRACTS_PER_PERMIT, normalizeAddresses, nowSeconds, SECONDS_PER_DAY } from "./utils";
 
 interface VerifiedPermit {
   scope: PermissionScope;
@@ -106,6 +101,7 @@ export interface CredentialServiceConfig {
   transportKeyPairTTL: number;
   /** Permit lifetime in days. Pre-validated. */
   permitTTL: number;
+  permitVersion?: 1 | 2;
   /** Backing storage for transport key pairs (and permits if `permitStorage` is omitted). */
   storage: GenericStorage;
   /** Optional dedicated storage for permits; defaults to `storage`. */
@@ -153,6 +149,7 @@ export class CredentialService {
   readonly #router: ChainRouter;
   readonly #signer: GenericSigner | undefined;
   readonly #permitTTL: number;
+  readonly #permitVersion: 1 | 2;
   readonly #logger: GenericLogger;
   readonly #emitEvent: (input: ZamaSDKEventInput) => void;
   readonly #scope: string | undefined;
@@ -179,6 +176,7 @@ export class CredentialService {
     this.#router = config.router;
     this.#signer = config.signer;
     this.#permitTTL = config.permitTTL;
+    this.#permitVersion = config.permitVersion ?? 1;
     this.#logger = config.logger;
     this.#emitEvent = config.emitEvent;
     this.#scope = config.scope;
@@ -357,55 +355,7 @@ export class CredentialService {
    *   call is generating one. {@link TransportKeyPairChangedError}
    */
   async batchPreparePermits(request: PreparePermitRequest): Promise<PreparedPermit[]> {
-    const signerAddress = checksum(request.signer);
-    const contracts = normalizeAddresses(request.contracts);
-    if (contracts.length === 0) {
-      throw new ConfigurationError("request.contracts must not be empty.");
-    }
-    const delegatorAddress = request.delegator ? checksum(request.delegator) : undefined;
-    if (delegatorAddress !== undefined && delegatorAddress === signerAddress) {
-      throw new ConfigurationError(
-        "request.delegator must differ from request.signer: self-delegation is not allowed.",
-      );
-    }
-    // PermitTTLSchema caps at MAX_V1_PERMIT_DURATION_DAYS, so an explicit
-    // request.durationDays is bounded here, and the this.#permitTTL fallback
-    // is bounded the same way at config-build time: no separate check needed.
-    const durationDays =
-      request.durationDays !== undefined
-        ? parseSchema(PermitTTLSchema, request.durationDays)
-        : this.#permitTTL;
-
-    // Snapshot the relayer before the first await: a chain switch mid-flight
-    // must not let the EIP-712 domain get built against a relayer bound to a
-    // different chain than the one active when this call started.
-    const relayer = this.#router.relayer;
-
-    // Strict persistence: an out-of-process signing ceremony can take hours or
-    // days, so a key pair that fails to persist here must fail immediately
-    // instead of silently binding `eip712` to a key `registerPermit` will later
-    // fail to find (surfacing only as a confusing `TransportKeyPairChangedError`
-    // after the ceremony completes).
-    const keypair = await this.#vault.getOrCreate(signerAddress, { strict: true });
-    const transportKeyPair = await relayer.parseTransportKeyPair(keypair);
-    const startTimestamp = nowSeconds();
-    return Promise.all(
-      chunkContracts(contracts).map(async (chunk) => ({
-        version: 1 as const,
-        eip712: toJsonSafeEip712(
-          Eip712Schema.parse(
-            await relayer.createUnsignedLegacyDecryptionPermitEip712({
-              transportKeyPair,
-              contractAddresses: chunk,
-              startTimestamp,
-              durationSeconds: durationDays * SECONDS_PER_DAY,
-              ...(delegatorAddress && { delegatorAddress }),
-            }),
-          ),
-        ),
-        signerAddress,
-      })),
-    );
+    return preparePermits(request, this.#router, this.#vault, this.#permitVersion, this.#permitTTL);
   }
 
   /**
@@ -478,6 +428,15 @@ export class CredentialService {
     let parsed: PreparedPermit;
     try {
       parsed = parsePreparedPermit(prepared);
+      if (parsed.version !== this.#permitVersion) {
+        throw new ConfigurationError("Unexpected signed permit version.");
+      }
+      if (
+        parsed.version === 2 &&
+        ("delegatorAddress" in prepared || "delegatorAddress" in parsed.eip712.message)
+      ) {
+        throw new ConfigurationError("V2 supports direct self permits only.");
+      }
     } catch (error) {
       throw this.#failPermit("registerPermit", error, prefix);
     }
@@ -492,13 +451,15 @@ export class CredentialService {
       );
     }
     const startTimestamp = Number(message.startTimestamp);
-    const durationDays = Number(message.durationDays);
+    const durationDays =
+      parsed.version === 2
+        ? Number(message.durationSeconds) / SECONDS_PER_DAY
+        : Number(message.durationDays);
     if (nowSeconds() >= startTimestamp + durationDays * SECONDS_PER_DAY) {
       throw this.#failPermit(
         "registerPermit",
         new PreparedPermitExpiredError(
-          `registerPermit: the prepared permit's validity window (starting ${startTimestamp}, ` +
-            `${durationDays}d) has already elapsed. Prepare the permit again.`,
+          `registerPermit: permit expired at ${startTimestamp + durationDays * SECONDS_PER_DAY}. Prepare it again.`,
         ),
         prefix,
       );
@@ -518,8 +479,7 @@ export class CredentialService {
     );
     if (keypair === null || keypair.publicKey !== message.publicKey) {
       throw new TransportKeyPairChangedError(
-        `${prefix}registerPermit: the transport key pair changed since the permit was prepared. ` +
-          "Prepare it again to rebind the signature request to the current key pair.",
+        `${prefix}registerPermit: transport key pair changed. Prepare the permit again.`,
       );
     }
 
@@ -548,8 +508,8 @@ export class CredentialService {
    *
    * @remarks
    * The FHE backend checks each stored permit's signature. The first check initializes the
-   * backend, which reads the chain's protocol context and loads the decryption WASM module;
-   * later checks run locally. Stored permits that are expired, bound to another key pair, or fail the
+   * backend and loads the decryption WASM module. V2 smart accounts can require an ERC-1271
+   * read on each check. Permits that are expired, bound to another key pair, or fail the
    * check are removed, as in {@link grantPermit}.
    *
    * A stored keypair that fails to unwrap reports no permit instead of throwing;
@@ -677,9 +637,13 @@ export class CredentialService {
 
   /** Keys permits by the router's chain, the chain their EIP-712 domain names, not the wallet's chain. */
   #permissionScope(signerAddress: ChecksummedAddress, delegator?: Address): PermissionScope {
+    if (this.#permitVersion === 2 && delegator !== undefined) {
+      throw new ConfigurationError("V2 supports direct self permits only.");
+    }
     return {
       signerAddress,
       chainId: this.#router.chain.id,
+      ...(this.#permitVersion === 2 && { version: 2 as const }),
       delegatorAddress: delegator ? checksum(delegator) : signerAddress,
     };
   }
@@ -726,9 +690,7 @@ export class CredentialService {
    */
   async revokeTransportKeyPair(scopeId: string): Promise<void> {
     if (this.#scope === undefined) {
-      throw new ConfigurationError(
-        "revokeTransportKeyPair() requires a transportKeyPairScope to be configured on this SDK instance: there is no shared key pair to revoke.",
-      );
+      throw new ConfigurationError("revokeTransportKeyPair() requires a transportKeyPairScope.");
     }
     if (scopeId !== this.#scope) {
       throw new ConfigurationError(
@@ -770,9 +732,7 @@ export class CredentialService {
    */
   async warmTransportKeyPairScope(scopeId: string): Promise<void> {
     if (this.#scope === undefined) {
-      throw new ConfigurationError(
-        "warmTransportKeyPairScope() requires a transportKeyPairScope to be configured on this SDK instance: there is no shared key pair to warm.",
-      );
+      throw new ConfigurationError("warmTransportKeyPairScope() requires a transportKeyPairScope.");
     }
     if (scopeId !== this.#scope) {
       throw new ConfigurationError(
@@ -823,9 +783,24 @@ export class CredentialService {
         signerAddress: scope.signerAddress,
         signer: this.#requireSigner(operation),
       };
-      const signedPermit = await relayer.signDecryptionPermit(
-        isDelegated ? { ...permitInput, delegatorAddress: scope.delegatorAddress } : permitInput,
-      );
+      let signedPermit;
+      if (this.#permitVersion === 2) {
+        if (!relayer.signUnifiedDecryptionPermit) {
+          throw new ConfigurationError("V2 permits unavailable.");
+        }
+        signedPermit = await relayer.signUnifiedDecryptionPermit(permitInput);
+        if (
+          signedPermit.version !== 2 ||
+          signedPermit.isDelegated ||
+          checksum(signedPermit.eip712.message.userAddress) !== scope.signerAddress
+        ) {
+          throw new ConfigurationError("Invalid V2 self permit.");
+        }
+      } else {
+        signedPermit = await relayer.signDecryptionPermit(
+          isDelegated ? { ...permitInput, delegatorAddress: scope.delegatorAddress } : permitInput,
+        );
+      }
 
       const serializedPermit = parseSchema(
         SerializedPermitSchema,

@@ -26,7 +26,7 @@ describe("parsePreparedPermit", () => {
   test.each([
     null,
     [],
-    { ...prepared, version: 2 },
+    { ...prepared, version: 3 },
     { ...prepared, signerAddress: "bad" },
     { ...prepared, eip712: { message: {} } },
   ])("rejects malformed prepared permits", (value) => {

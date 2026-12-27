@@ -128,13 +128,12 @@ export interface PreparePermitRequest {
  * create two sources of truth that could disagree. Read them from `eip712`
  * for display/logging use.
  *
- * `version` pins the permit shape (`1` while the SDK targets protocol ≤0.13)
- * so a future V2 flow is additive, not breaking. JSON-safe, so it ships across a
- * process boundary as-is.
+ * The version selects the signed message format. V2 uses allowedContracts
+ * and durationSeconds and binds userAddress to the signing account.
  */
 export interface PreparedPermit {
-  /** Permit format version. Always `1` while the SDK targets protocol ≤0.13. */
-  version: 1;
+  /** V1 by default, or V2 when configured for direct self permits. */
+  version: 1 | 2;
   /** The EIP-712 typed data to sign with `eth_signTypedData_v4`. */
   eip712: SerializedPermitEip712;
   /** Address expected to sign {@link eip712}. */

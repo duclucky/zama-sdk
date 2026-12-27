@@ -169,8 +169,8 @@ export class Permits {
    *
    * @remarks
    * The FHE backend checks each stored permit's signature. The first check initializes the
-   * backend, which reads the chain's protocol context and loads the decryption WASM module;
-   * later checks run locally. Stored permits that are expired, bound to another key pair, or
+   * backend and loads the decryption WASM module. V2 smart accounts can require an ERC-1271
+   * read on each check. Permits that are expired, bound to another key pair, or
    * fail the check are removed.
    *
    * Returns `false` when no signer is configured, when `transportKeyPairDerivationSecret`

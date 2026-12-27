@@ -1,4 +1,5 @@
 import type { FhevmChain } from "@fhevm/sdk/chains";
+import { zeroAddress } from "viem";
 import type { FheChain } from "./types";
 
 /**
@@ -18,7 +19,8 @@ export function toFhevmChain(chain: FheChain): FhevmChain {
         acl: { address: chain.aclContractAddress },
         inputVerifier: { address: chain.inputVerifierContractAddress },
         kmsVerifier: { address: chain.kmsContractAddress },
-        protocolConfig: undefined,
+        // Pre-0.14 chains do not read ProtocolConfig. Never borrow a different chain's address.
+        protocolConfig: { address: chain.protocolConfigContractAddress ?? zeroAddress },
         kmsGeneration:
           chain.keyVerification && "contract" in chain.keyVerification
             ? { address: chain.keyVerification.contract }

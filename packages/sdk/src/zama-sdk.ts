@@ -196,6 +196,7 @@ export class ZamaSDK {
       signer: config.signer,
       transportKeyPairTTL: config.transportKeyPairTTL,
       permitTTL: config.permitTTL,
+      permitVersion: config.permitVersion ?? 1,
       scope: config.transportKeyPairScope,
       derivationSecret,
       storage: this.storage,

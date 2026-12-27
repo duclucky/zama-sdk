@@ -54,6 +54,8 @@ export interface ZamaConfigBase<TChains extends AtLeastOneChain = AtLeastOneChai
   transportKeyPairTTL?: number;
   /** Permit lifetime in days. Default: 30. Clamped to `transportKeyPairTTL / 86400`. */
   permitTTL?: number;
+  /** Defaults to V1. Set to 2 for direct self permits on protocol 0.14+ with ERC-1271 support. */
+  permitVersion?: 1 | 2;
   /**
    * Wipe the previous account's transport key pair, permits, and decrypt cache
    * whenever the connected account changes or disconnects. Default: `true`.
@@ -128,6 +130,7 @@ export type ZamaConfig = {
   readonly permitStorage: GenericStorage;
   readonly transportKeyPairTTL: number;
   readonly permitTTL: number;
+  readonly permitVersion?: 1 | 2;
   readonly clearCredentialsOnWalletChange: boolean;
   readonly transportKeyPairScope: string | undefined;
   readonly registryTTL: number;

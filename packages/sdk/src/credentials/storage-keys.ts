@@ -4,6 +4,7 @@ export interface PermissionScope {
   signerAddress: ChecksummedAddress;
   chainId: number;
   delegatorAddress: ChecksummedAddress;
+  version?: 1 | 2;
 }
 
 export function transportKeyPairStorageKey(signerAddress: ChecksummedAddress): string {
@@ -21,7 +22,8 @@ export function transportKeyPairScopeStorageKey(scope: string): string {
 }
 
 export function permissionScopeKey(scope: PermissionScope): string {
-  return `permits:${scope.signerAddress}:${scope.chainId}:${scope.delegatorAddress}`;
+  const key = `permits:${scope.signerAddress}:${scope.chainId}:${scope.delegatorAddress}`;
+  return scope.version === 2 ? `${key}:v2` : key;
 }
 
 export function permissionIndexKey(signerAddress: ChecksummedAddress): string {

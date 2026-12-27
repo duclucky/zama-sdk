@@ -27,6 +27,7 @@ export function matchesScope(permission: Permission, scope: PermissionScope): bo
   const { signerAddress, eip712 } = permission.serializedPermit;
   const delegatorAddress = eip712.message.delegatorAddress ?? signerAddress;
   return (
+    permission.serializedPermit.version === (scope.version ?? 1) &&
     signerAddress === scope.signerAddress &&
     Number(eip712.domain.chainId) === scope.chainId &&
     delegatorAddress === scope.delegatorAddress

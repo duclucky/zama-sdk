@@ -1,4 +1,7 @@
-import { createUnsignedLegacyDecryptionPermitEip712 as createUnsignedLegacyDecryptionPermitEip712Action } from "@fhevm/sdk/actions/base";
+import {
+  createUnsignedLegacyDecryptionPermitEip712 as createUnsignedLegacyDecryptionPermitEip712Action,
+  createUnsignedUnifiedDecryptionPermitEip712 as createUnified,
+} from "@fhevm/sdk/actions/base";
 import {
   createFhevmBaseClient,
   createFhevmDecryptClient,
@@ -471,6 +474,15 @@ export class FhevmRelayer implements RelayerSDK {
       options: this.#requestOptions(parameters?.options),
     });
   };
+
+  signUnifiedDecryptionPermit: FhevmClient["signUnifiedDecryptionPermit"] = async (parameters) => {
+    await this.#base.init();
+    return this.#base.signUnifiedDecryptionPermit(parameters);
+  };
+
+  createUnsignedUnifiedDecryptionPermitEip712: NonNullable<
+    RelayerSDK["createUnsignedUnifiedDecryptionPermitEip712"]
+  > = (parameters) => createUnified(this.#base, parameters);
 
   /**
    * Builds the EIP-712 user-decrypt permit and signs it with the given signer,

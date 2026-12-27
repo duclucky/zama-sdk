@@ -45,6 +45,7 @@ export const bscTestnet: Readonly<{
     readonly relayerUrl: "https://relayer.testnet.zama.org";
     readonly network: "https://bsc-testnet.bnbchain.org";
     readonly aclContractAddress: "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36";
+    readonly protocolConfigContractAddress: "0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED";
     readonly kmsContractAddress: "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB";
     readonly inputVerifierContractAddress: "0xDd378841F0125656b97818d9d371e1027Df4c424";
     readonly verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478";
@@ -58,6 +59,7 @@ export const bscTestnet: Readonly<{
             readonly relayerUrl: "https://relayer.testnet.zama.org";
             readonly network: "https://ethereum-sepolia-rpc.publicnode.com";
             readonly aclContractAddress: "0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D";
+            readonly protocolConfigContractAddress: "0x51f9AFBc89Ea792e1a21a12AB802ab58D4dbee83";
             readonly kmsContractAddress: "0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A";
             readonly inputVerifierContractAddress: "0xBBC1fFCdc7C316aAAd72E807D9b0272BE8F84DA0";
             readonly verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478";
@@ -130,6 +132,7 @@ export interface FheChain<TId extends number = number> {
     readonly keyVerification?: FheKeyVerification | undefined;
     readonly kmsContractAddress: Address;
     readonly network: EIP1193Provider | string;
+    readonly protocolConfigContractAddress?: Address;
     readonly registryAddress: Address | undefined;
     readonly relayerUrl: string;
     readonly tokenListUrl?: string | undefined;
@@ -218,6 +221,7 @@ export const mainnet: Readonly<{
     readonly relayerUrl: "https://relayer.mainnet.zama.org";
     readonly network: "https://ethereum-rpc.publicnode.com";
     readonly aclContractAddress: "0xcA2E8f1F656CD25C01F05d0b243Ab1ecd4a8ffb6";
+    readonly protocolConfigContractAddress: "0xD8236B57394f90726b26aB25D38CeAC776E1a7C4";
     readonly kmsContractAddress: "0x77627828a55156b04Ac0DC0eb30467f1a552BB03";
     readonly inputVerifierContractAddress: "0xCe0FC2e05CFff1B719EFF7169f7D80Af770c8EA2";
     readonly verifyingContractAddressDecryption: "0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24";
@@ -245,6 +249,7 @@ export const polygon: Readonly<{
     readonly relayerUrl: "https://relayer.mainnet.zama.org";
     readonly network: "https://polygon-bor-rpc.publicnode.com";
     readonly aclContractAddress: "0x6737F17e31cf26a1b62fb0362acC5a16CB156F49";
+    readonly protocolConfigContractAddress: "0x17f62Ab3A1Ea519703cD597410147A30Fa1a7f1e";
     readonly kmsContractAddress: "0x14e609595474874Dd6b6128376E336EfADfdBE37";
     readonly inputVerifierContractAddress: "0xf40BD204B035522EaAc8E5afAdc55113Acac96ca";
     readonly verifyingContractAddressDecryption: "0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24";
@@ -258,6 +263,7 @@ export const polygon: Readonly<{
             readonly relayerUrl: "https://relayer.mainnet.zama.org";
             readonly network: "https://ethereum-rpc.publicnode.com";
             readonly aclContractAddress: "0xcA2E8f1F656CD25C01F05d0b243Ab1ecd4a8ffb6";
+            readonly protocolConfigContractAddress: "0xD8236B57394f90726b26aB25D38CeAC776E1a7C4";
             readonly kmsContractAddress: "0x77627828a55156b04Ac0DC0eb30467f1a552BB03";
             readonly inputVerifierContractAddress: "0xCe0FC2e05CFff1B719EFF7169f7D80Af770c8EA2";
             readonly verifyingContractAddressDecryption: "0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24";
@@ -279,6 +285,7 @@ export const polygonAmoy: Readonly<{
     readonly relayerUrl: "https://relayer.testnet.zama.org";
     readonly network: "https://polygon-amoy-bor-rpc.publicnode.com";
     readonly aclContractAddress: "0xD99Cb9Fc3c42c87f2A4A12e8Fd60318d6bDdf985";
+    readonly protocolConfigContractAddress: "0x4CcF009Aba90D04f52b31fc7aDdE240578aFe10F";
     readonly kmsContractAddress: "0xCD1D89E311bce4C8DEa9a0857a0c9A4E153D4041";
     readonly inputVerifierContractAddress: "0x6e5A7D8b0c645467Cba7e62D6624917085118631";
     readonly verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478";
@@ -291,6 +298,7 @@ export const polygonAmoy: Readonly<{
             readonly relayerUrl: "https://relayer.testnet.zama.org";
             readonly network: "https://ethereum-sepolia-rpc.publicnode.com";
             readonly aclContractAddress: "0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D";
+            readonly protocolConfigContractAddress: "0x51f9AFBc89Ea792e1a21a12AB802ab58D4dbee83";
             readonly kmsContractAddress: "0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A";
             readonly inputVerifierContractAddress: "0xBBC1fFCdc7C316aAAd72E807D9b0272BE8F84DA0";
             readonly verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478";
@@ -324,6 +332,7 @@ export const sepolia: Readonly<{
     readonly relayerUrl: "https://relayer.testnet.zama.org";
     readonly network: "https://ethereum-sepolia-rpc.publicnode.com";
     readonly aclContractAddress: "0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D";
+    readonly protocolConfigContractAddress: "0x51f9AFBc89Ea792e1a21a12AB802ab58D4dbee83";
     readonly kmsContractAddress: "0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A";
     readonly inputVerifierContractAddress: "0xBBC1fFCdc7C316aAAd72E807D9b0272BE8F84DA0";
     readonly verifyingContractAddressDecryption: "0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478";

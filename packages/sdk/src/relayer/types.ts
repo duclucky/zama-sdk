@@ -1,6 +1,8 @@
 import type {
   CreateUnsignedLegacyDecryptionPermitEip712Parameters,
   CreateUnsignedLegacyDecryptionPermitEip712ReturnType,
+  CreateUnsignedUnifiedDecryptionPermitEip712Parameters,
+  CreateUnsignedUnifiedDecryptionPermitEip712ReturnType,
 } from "@fhevm/sdk/actions/base";
 import type { Eip712Like, TypedValue } from "@fhevm/sdk/types";
 import type {
@@ -283,6 +285,12 @@ export interface RelayerSDK extends Pick<
   createUnsignedLegacyDecryptionPermitEip712(
     parameters: CreateUnsignedLegacyDecryptionPermitEip712Parameters,
   ): Promise<CreateUnsignedLegacyDecryptionPermitEip712ReturnType>;
+  /** Optional for legacy custom relayers. A V2 request never falls back to V1. */
+  signUnifiedDecryptionPermit?: FhevmClient["signUnifiedDecryptionPermit"];
+  /** Prepare a unified self permit for offline signing. */
+  createUnsignedUnifiedDecryptionPermitEip712?(
+    parameters: CreateUnsignedUnifiedDecryptionPermitEip712Parameters,
+  ): Promise<CreateUnsignedUnifiedDecryptionPermitEip712ReturnType>;
   /** @internal */
   initPermitVerification(): Promise<void>;
   /**

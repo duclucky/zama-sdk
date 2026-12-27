@@ -9,20 +9,20 @@ import { checksum } from "../schemas/primitives";
 import { isInvalidTransportKeyPairMessage } from "../utils/error";
 import type { PermissionScope } from "./storage-keys";
 import type { Permission, SerializedPermit, StoredTransportKeyPair } from "./types";
-import { normalizeAddresses } from "./utils";
+import { normalizeAddresses, SECONDS_PER_DAY, MAX_V1_PERMIT_DURATION_DAYS } from "./utils";
 
 /** A permit whose signature the FHE backend checked, with everything read from its signed message. */
 export interface VerifiedSignedPermit {
-  signedPermit: Extract<ParseSignedDecryptionPermitReturnType, { version: 1 }>;
+  signedPermit: ParseSignedDecryptionPermitReturnType;
   scope: PermissionScope;
   coverage: Omit<Permission, "serializedPermit">;
 }
 
 /**
  * Check the signature of `serializedPermit` for `transportKeyPair` through the FHE backend.
- * The check is local once the backend has initialized.
+ * A V2 smart account can require an ERC-1271 RPC read on every check.
  *
- * @throws if the permit is not V1. {@link ConfigurationError}
+ * @throws if the backend returns another version or an unsupported scope. {@link ConfigurationError}
  * @throws if the permit is malformed, is bound to another transport key, or its signature
  *   does not verify.
  */
@@ -35,31 +35,54 @@ export async function verifySignedPermit(
     serializedPermit,
     transportKeyPair,
   });
-  if (signedPermit.version !== 1) {
-    throw new ConfigurationError(
-      `Expected a V1 signed permit, got version ${signedPermit.version}.`,
-    );
+  if (signedPermit.version !== serializedPermit.version) {
+    throw new ConfigurationError("Unexpected signed permit version.");
   }
   const { message } = signedPermit.eip712;
+  const signerAddress = checksum(signedPermit.signerAddress);
+  const delegatorAddress = checksum(signedPermit.encryptedDataOwnerAddress);
+  const startTimestamp = Number(message.startTimestamp);
+  const unified = "allowedContracts" in message;
+  const durationDays = unified
+    ? Number(message.durationSeconds) / SECONDS_PER_DAY
+    : Number(message.durationDays);
+  if (
+    unified !== (signedPermit.version === 2) ||
+    (unified &&
+      (signedPermit.isDelegated ||
+        delegatorAddress !== signerAddress ||
+        signerAddress !== serializedPermit.signerAddress ||
+        checksum(message.userAddress) !== signerAddress ||
+        !message.allowedContracts.length ||
+        !Number.isSafeInteger(durationDays) ||
+        durationDays < 1 ||
+        durationDays > MAX_V1_PERMIT_DURATION_DAYS ||
+        !Number.isSafeInteger(startTimestamp)))
+  ) {
+    throw new ConfigurationError("Invalid V2 self permit.");
+  }
   return {
     signedPermit,
     scope: {
-      signerAddress: checksum(signedPermit.signerAddress),
-      // The backend checks the signature against its own chain's EIP-712 domain.
+      signerAddress,
       chainId: relayer.chain.id,
-      delegatorAddress: checksum(signedPermit.encryptedDataOwnerAddress),
+      delegatorAddress,
+      version: signedPermit.version,
     },
     coverage: {
       keypairPublicKey: message.publicKey,
-      contractAddresses: normalizeAddresses(message.contractAddresses),
-      startTimestamp: Number(message.startTimestamp),
-      durationDays: Number(message.durationDays),
+      contractAddresses: normalizeAddresses(
+        unified ? message.allowedContracts : message.contractAddresses,
+      ),
+      startTimestamp,
+      durationDays,
     },
   };
 }
 
 function sameScope(a: PermissionScope, b: PermissionScope): boolean {
   return (
+    (a.version ?? 1) === (b.version ?? 1) &&
     a.signerAddress === b.signerAddress &&
     a.chainId === b.chainId &&
     a.delegatorAddress === b.delegatorAddress

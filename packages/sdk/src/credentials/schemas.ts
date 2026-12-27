@@ -75,6 +75,8 @@ export const StoredTransportKeyPairSchema = z.object({
   tkmsVersion: z.optional(z.string()),
 });
 
+export const PermitVersionSchema = z.literal([1, 2]);
+
 export const Eip712Schema = z.object({
   domain: z.record(z.string(), z.unknown()),
   primaryType: z.optional(z.string()),
@@ -108,7 +110,7 @@ export const ScopeIndexSchema = z.array(z.string());
  * API, HSM ceremony) and been `JSON.parse`'d back. Mirrors {@link PreparedPermit}.
  */
 export const PreparedPermitSchema = z.object({
-  version: z.literal(1),
+  version: PermitVersionSchema,
   eip712: Eip712Schema,
   signerAddress: checksummedAddress,
 }) satisfies z.ZodMiniType<PreparedPermit>;

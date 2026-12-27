@@ -6,6 +6,7 @@ import {
 } from "../credentials/credential-service";
 import {
   PermitTTLSchema,
+  PermitVersionSchema,
   TransportKeyPairScopeSchema,
   TransportKeyPairTTLSchema,
 } from "../credentials/schemas";
@@ -76,6 +77,10 @@ export function buildZamaConfig(
     transportKeyPairTTL: parseSchema(
       TransportKeyPairTTLSchema,
       params.transportKeyPairTTL ?? DEFAULT_TRANSPORT_KEY_PAIR_TTL_SECONDS,
+    ),
+    permitVersion: parseSchema(
+      PermitVersionSchema,
+      params.permitVersion === undefined ? 1 : params.permitVersion,
     ),
     permitTTL: parseSchema(PermitTTLSchema, params.permitTTL ?? DEFAULT_PERMIT_DURATION_DAYS),
     clearCredentialsOnWalletChange: params.clearCredentialsOnWalletChange ?? true,
