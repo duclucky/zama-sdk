@@ -126,8 +126,7 @@ export async function checkStoredPermits(
   }
   if (relayer.chain.id !== scope.chainId) {
     throw new PermitCheckUnavailableError(
-      `Stored permits for chain ${scope.chainId} cannot be checked with the FHE backend of ` +
-        `chain ${relayer.chain.id}. Nothing was signed or removed.`,
+      `Cannot check chain ${scope.chainId} permits on chain ${relayer.chain.id}.`,
     );
   }
   let transportKeyPair: ParseTransportKeyPairReturnType;
@@ -142,17 +141,17 @@ export async function checkStoredPermits(
     if (isInvalidTransportKeyPairMessage(reason)) {
       throw new InvalidTransportKeyPairError(reason, { cause: error });
     }
-    throw new PermitCheckUnavailableError(
-      `Stored permits cannot be checked, so nothing was signed or removed: ${reason}`,
-      { cause: error },
-    );
+    throw new PermitCheckUnavailableError(`Permit check unavailable: ${reason}`, { cause: error });
   }
   const results = await Promise.all(
     permissions.map(async ({ serializedPermit }): Promise<Permission | null> => {
       try {
         const signed = await verifySignedPermit(relayer, serializedPermit, transportKeyPair);
         return sameScope(signed.scope, scope) ? { serializedPermit, ...signed.coverage } : null;
-      } catch {
+      } catch (error) {
+        if (error instanceof PermitCheckUnavailableError) {
+          throw error;
+        }
         return null;
       }
     }),

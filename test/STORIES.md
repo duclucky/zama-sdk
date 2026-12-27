@@ -122,6 +122,8 @@ Status: `covered` (a test that is not declared skipped tags it), `gap` (no test 
 - S-PERMIT-8 [covered]: Given a stored permit, when the page reloads, then decrypt works without a new signature.
 - S-PERMIT-9 [gap]: Given the transport key pair expired or changed, then `TransportKeyPairExpiredError`/`TransportKeyPairChangedError` and recovery.
 - S-PERMIT-10 [covered]: Given saved data the SDK cannot read (written by another app or SDK version), when the user reads a balance, then the SDK asks for a new signature instead of failing.
+- S-PERMIT-11 [gap]: Given a V2 contract wallet, when its verification RPC is unavailable, status and grant report an unavailable check, and a retry reuses the permit without another prompt.
+- S-PERMIT-12 [gap]: Given a V2 contract wallet, when it registers a 65-byte signature, verification receives the wallet's exact bytes.
 
 ## S-DELEGATE: delegated decryption
 

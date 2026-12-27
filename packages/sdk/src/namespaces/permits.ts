@@ -244,7 +244,7 @@ export class Permits {
    * Single-permit form of {@link batchRegisterPermits}.
    *
    * @param prepared - The payload `sdk.offline.preparePermit` returned.
-   * @param signature - The 65-byte `eth_signTypedData_v4` signature over `prepared.eip712`.
+   * @param signature - The wallet signature over `prepared.eip712`. V2 accepts variable-length ERC-1271 signatures.
    * @throws everything {@link batchRegisterPermits} throws, for this one permit.
    */
   registerPermit(prepared: PreparedPermit, signature: Hex): Promise<void> {
@@ -266,7 +266,7 @@ export class Permits {
    * (`permits[i]: …`).
    *
    * @param permits - Each `sdk.offline.batchPreparePermits` payload paired with the
-   *   65-byte `eth_signTypedData_v4` signature over its `eip712`.
+   *   wallet signature over its `eip712`, including ERC-1271 signatures for V2.
    * @throws if `permits` is empty, or a `prepared` doesn't match the `PreparedPermit`
    *   shape (e.g. it crossed a process boundary and was corrupted). {@link ConfigurationError}
    * @throws if the chain embedded in `prepared.eip712` doesn't match the active chain. {@link PreparedPermitChainMismatchError}

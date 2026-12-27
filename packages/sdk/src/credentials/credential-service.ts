@@ -324,8 +324,7 @@ export class CredentialService {
     const count = normalizeAddresses(request.contracts).length;
     if (count > MAX_CONTRACTS_PER_PERMIT) {
       throw new ConfigurationError(
-        `preparePermit: request.contracts must not exceed ${MAX_CONTRACTS_PER_PERMIT} addresses ` +
-          `(got ${count}). Use batchPreparePermits to split them across permits.`,
+        `Maximum ${MAX_CONTRACTS_PER_PERMIT} contracts. Use batchPreparePermits for ${count}.`,
       );
     }
     const [prepared] = await this.batchPreparePermits(request);
@@ -689,14 +688,7 @@ export class CredentialService {
    * @throws if the underlying storage delete fails.
    */
   async revokeTransportKeyPair(scopeId: string): Promise<void> {
-    if (this.#scope === undefined) {
-      throw new ConfigurationError("revokeTransportKeyPair() requires a transportKeyPairScope.");
-    }
-    if (scopeId !== this.#scope) {
-      throw new ConfigurationError(
-        `revokeTransportKeyPair("${scopeId}") does not match the configured scope ("${this.#scope}").`,
-      );
-    }
+    this.#requireScope(scopeId);
     await this.#vault.clearScope();
   }
 
@@ -731,15 +723,14 @@ export class CredentialService {
    *   unwrap: see {@link TransportKeyPairVault.getOrCreate}. {@link KeyWrappingError}
    */
   async warmTransportKeyPairScope(scopeId: string): Promise<void> {
-    if (this.#scope === undefined) {
-      throw new ConfigurationError("warmTransportKeyPairScope() requires a transportKeyPairScope.");
-    }
-    if (scopeId !== this.#scope) {
-      throw new ConfigurationError(
-        `warmTransportKeyPairScope("${scopeId}") does not match the configured scope ("${this.#scope}").`,
-      );
-    }
+    this.#requireScope(scopeId);
     await this.#vault.warmScope();
+  }
+
+  #requireScope(scopeId: string): void {
+    if (this.#scope === undefined || scopeId !== this.#scope) {
+      throw new ConfigurationError("Expected the configured transportKeyPairScope.");
+    }
   }
 
   /**

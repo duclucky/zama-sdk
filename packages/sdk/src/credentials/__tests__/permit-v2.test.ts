@@ -1,6 +1,7 @@
 import { expect, test, vi } from "../../test-fixtures";
 import { TEST_PUBLIC_KEY } from "../../test-fixtures/constants";
 import type { RelayerSDK } from "../../relayer/types";
+import { PermitCheckUnavailableError } from "../../errors/credential";
 import { ConfigurationError } from "../../errors/relayer";
 
 const user = "0x2b2B2B2b2B2b2B2b2B2b2B2b2B2B2b2b2B2b2B2B";
@@ -102,6 +103,25 @@ test("V2 rejects delegation, a different signed user, wildcard scope and version
     createCredentialService().batchRegisterPermits([{ prepared, signature }]),
   ).rejects.toThrow(ConfigurationError);
   expect(await service.hasPermit([contract])).toBe(false);
+});
+
+test("an unavailable wallet check retains the permit and never prompts for another signature", async ({
+  createCredentialService,
+  relayer,
+  signer,
+}) => {
+  enableV2(relayer);
+  const service = createCredentialService({ permitVersion: 2 });
+  const prepared = await service.preparePermit(request);
+  await service.batchRegisterPermits([{ prepared, signature }]);
+  const unavailable = new PermitCheckUnavailableError("Wallet RPC timed out");
+  vi.mocked(relayer.parseSignedDecryptionPermit)
+    .mockRejectedValueOnce(unavailable)
+    .mockRejectedValueOnce(unavailable);
+  await expect(service.hasPermit([contract])).rejects.toBe(unavailable);
+  await expect(service.grantPermit([contract], { signer: user })).rejects.toBe(unavailable);
+  expect(await service.hasPermit([contract])).toBe(true);
+  expect(signer.signTypedData).not.toHaveBeenCalled();
 });
 
 test("a failing unified backend does not prompt for V1", async ({

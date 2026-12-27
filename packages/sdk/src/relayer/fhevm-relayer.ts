@@ -18,6 +18,7 @@ import { assertKeyVerification, keyVerificationChain } from "../chains/key-verif
 import { toFhevmChain } from "../chains/to-fhevm-chain";
 import type { FheChain } from "../chains/types";
 import { ConfigurationError } from "../errors";
+import { checkedPermit } from "./checked-permit";
 import { getAppliedWireRuntime, hasAppliedLocateFile } from "./applied-runtime";
 import type { LoggerService } from "../services/logger-service";
 import { type RelayerTelemetry, telemetryRequestOptions } from "../telemetry";
@@ -95,6 +96,7 @@ export interface FhevmRelayerConfig {
 export class FhevmRelayer implements RelayerSDK {
   readonly #chain: FheChain;
   readonly #base: FhevmBaseClient;
+  readonly #host;
   readonly #decrypt: FhevmDecryptClient;
   readonly #encrypt: FhevmEncryptBackend;
   readonly #defaultOptions: Partial<FhevmRelayerOptions>;
@@ -130,6 +132,7 @@ export class FhevmRelayer implements RelayerSDK {
         },
       },
     };
+    this.#host = params.publicClient;
     this.#defaultOptions = {
       ...(auth !== undefined && { auth }),
       ...(timeout !== undefined && { timeout }),
@@ -477,7 +480,7 @@ export class FhevmRelayer implements RelayerSDK {
 
   signUnifiedDecryptionPermit: FhevmClient["signUnifiedDecryptionPermit"] = async (parameters) => {
     await this.#base.init();
-    return this.#base.signUnifiedDecryptionPermit(parameters);
+    return checkedPermit(this.#host, await this.#base.signUnifiedDecryptionPermit(parameters));
   };
 
   createUnsignedUnifiedDecryptionPermitEip712: NonNullable<
@@ -604,6 +607,9 @@ export class FhevmRelayer implements RelayerSDK {
   parseSignedDecryptionPermit: FhevmClient["parseSignedDecryptionPermit"] = async (parameters) => {
     await this.#base.init();
     const { serializedPermit } = parameters;
+    if (serializedPermit.version === 2) {
+      return checkedPermit(this.#host, await this.#base.parseSignedDecryptionPermit(parameters));
+    }
     return this.#base.parseSignedDecryptionPermit({
       ...parameters,
       serializedPermit: {
@@ -663,15 +669,15 @@ function encryptOffloadBlocker(
   // A runtime `locateFile` is a function: it cannot be cloned into the worker
   // realm, which would silently resolve WASM assets from the default URLs.
   if (hasAppliedLocateFile()) {
-    return "a runtime locateFile cannot cross the encrypt worker boundary";
+    return "workers cannot use locateFile";
   }
   // Unreadable here, so the worker would run on fhevm defaults: an auth it
   // carries would 401 inside the worker as an application error, which never degrades.
   if (runtime === undefined && hasFhevmRuntimeConfig()) {
-    return "a runtime config set outside createConfig cannot be replicated in the encrypt worker realm";
+    return "runtime config set outside createConfig";
   }
   if (keyVerificationNetwork !== undefined && typeof keyVerificationNetwork !== "string") {
-    return "an EIP-1193 provider on the keyVerification chain cannot cross the encrypt worker boundary";
+    return "workers need a keyVerification RPC URL";
   }
   return undefined;
 }

@@ -88,13 +88,15 @@ const prepared = await sdk.offline.preparePermit({
 
 Signer-optional, like `prepare`: `request.signer` is an explicit address, not a connected wallet account — resolving the transport key pair needs no configured signer. It is signer-offline, not network-offline: building the typed data still reads the chain's KMS signers context on-chain, so the provider must be reachable.
 
-Returns a `PreparedPermit`. Every field is JSON-safe, so the object crosses a process boundary as-is:
+Returns a `PreparedPermit`. Check `version` before reading the signed message. V2 binds `userAddress`, lists `allowedContracts` and expresses the validity period in `durationSeconds`. It accepts direct self permits only. For ERC-1271, pass the exact bytes the wallet produced to `registerPermit`.
 
-| Field           | Type                     | Meaning                                                                  |
-| --------------- | ------------------------ | ------------------------------------------------------------------------ |
-| `version`       | `1`                      | permit format version; pins the V1 shape so a future V2 flow is additive |
-| `eip712`        | `SerializedPermitEip712` | the EIP-712 typed data to sign with `eth_signTypedData_v4`               |
-| `signerAddress` | `Address`                | checksummed `request.signer`                                             |
+Every field is JSON-safe, so the object crosses a process boundary as-is:
+
+| Field           | Type                     | Meaning                                                    |
+| --------------- | ------------------------ | ---------------------------------------------------------- |
+| `version`       | `1` or `2`               | configured permit format, defaulting to V1                 |
+| `eip712`        | `SerializedPermitEip712` | the EIP-712 typed data to sign with `eth_signTypedData_v4` |
+| `signerAddress` | `Address`                | checksummed `request.signer`                               |
 
 **Throws:**
 

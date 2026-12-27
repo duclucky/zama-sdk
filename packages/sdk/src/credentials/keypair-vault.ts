@@ -395,8 +395,7 @@ export class TransportKeyPairVault {
         // ceremony's result once the signer comes back and `registerPermit`
         // can't find a matching key pair.
         throw new TransportKeyPairChangedError(
-          "The transport key pair was rotated while it was being generated, so the freshly " +
-            "generated key pair could not be persisted. Retry.",
+          "Transport key pair rotated during generation. Retry.",
         );
       }
       return stored;

@@ -25,9 +25,7 @@ export async function preparePermits(
   }
   const delegatorAddress = request.delegator ? checksum(request.delegator) : undefined;
   if (delegatorAddress !== undefined && delegatorAddress === signerAddress) {
-    throw new ConfigurationError(
-      "request.delegator must differ from request.signer: self-delegation is not allowed.",
-    );
+    throw new ConfigurationError("Self-delegation is not allowed.");
   }
   // PermitTTLSchema caps at MAX_V1_PERMIT_DURATION_DAYS, so an explicit
   // request.durationDays is bounded here, and the permitTTL fallback

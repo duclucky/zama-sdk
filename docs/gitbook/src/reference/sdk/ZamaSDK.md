@@ -117,6 +117,14 @@ Optional dedicated storage for permits. Defaults to `storage`. Use this to keep 
 
 Transport key pair validity duration in seconds. Default: `2592000` (30 days). Must be a positive integer. After expiry, the next decrypt prompts a wallet signature to regenerate the key pair.
 
+### permitVersion
+
+`1 | 2 | undefined`
+
+The default is `1`. Set `permitVersion: 2` on a host supporting unified permits to sign for your own account with an explicit list of contracts. Use V1 for delegation. The SDK stores the versions separately and never falls back to V1 during a V2 request.
+
+V2 accepts an EOA signature or the original signature bytes from an ERC-1271 wallet. A wallet check can require an RPC read on every call. If the read is unavailable, retry after connectivity returns. The SDK reports `PermitCheckUnavailableError` and keeps stored permits. A wallet rejection invalidates the permit. The KMS independently checks authorization when you request decryption.
+
 ### permitTTL
 
 `number | undefined`
@@ -351,7 +359,7 @@ const b = await sdk.decryption.decryptValues([{ encryptedValue: h2, contractAddr
 
 `(contractAddresses: Address[]) => Promise<boolean>`
 
-Checks whether the current signer already has stored permits covering every requested contract address. The SDK checks each stored permit's signature locally and removes the ones that are expired or fail the check. The first check initializes the FHE backend. It does not prompt the wallet. It returns `false` when the SDK has no signer, no usable permit covers the addresses, or the transport key pair is invalid. The SDK evicts an invalid key pair, so the next grant generates a new one. It rejects with a [`PermitCheckUnavailableError`](errors.md#permitcheckunavailableerror) when the check cannot run, and then removes nothing.
+Checks whether the current signer already has stored permits covering every requested contract address. The SDK checks each stored permit's signature, using the host RPC for V2 contract wallets, and removes the ones that are expired or fail the check. The first check initializes the FHE backend. It does not prompt the wallet. It returns `false` when the SDK has no signer, no usable permit covers the addresses, or the transport key pair is invalid. The SDK evicts an invalid key pair, so the next grant generates a new one. It rejects with a [`PermitCheckUnavailableError`](errors.md#permitcheckunavailableerror) when the check cannot run, and then removes nothing.
 
 ```ts
 const hasPermit = await sdk.permits.hasPermit([cUSDT, cDAI]);

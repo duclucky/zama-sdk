@@ -11,6 +11,7 @@ const clients = vi.hoisted(() => {
       checkSignaturesArgs: { handlesList: [], abiEncodedCleartexts: "0x", decryptionProof: "0x" },
     })),
     fetchFheEncryptionKeyBytes: vi.fn(async () => new Uint8Array()),
+    signUnifiedDecryptionPermit: vi.fn(async () => ({ signature: "0x" })),
     signDecryptionPermit: vi.fn(async () => ({ signature: "0x" })),
     serializeTransportKeyPair: vi.fn(async () => "serialized-keypair"),
     serializeSignedDecryptionPermit: vi.fn(async () => "serialized-permit"),
@@ -98,7 +99,7 @@ import { web } from "../../config/web";
 import { node } from "../../node/config";
 import { LoggerService } from "../../services/logger-service";
 import { recordAppliedRuntimeConfig, resetAppliedRuntimeConfig } from "../applied-runtime";
-import { ConfigurationError } from "../../errors";
+import { ConfigurationError, PermitCheckUnavailableError } from "../../errors";
 import { FhevmRelayer, toFhevmAuth, type FhevmRelayerConfig } from "../fhevm-relayer";
 import type { TelemetryState } from "../../telemetry";
 import { SDK_VERSION } from "../../version";
@@ -581,6 +582,70 @@ describe("FhevmRelayer permit signature normalization", () => {
       serializedPermit: { ...serializedPermit, signature: expected },
       transportKeyPair: {},
     });
+  });
+
+  test.each(["00", "01"])("preserves V2 contract signatures ending in %s", async (v) => {
+    const relayer = makeRelayer({ chain: anvil });
+    const serializedPermit = { ...permitWith(sig(v)), version: 2 };
+    await relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never);
+    expect(clients.baseClient.parseSignedDecryptionPermit).toHaveBeenCalledWith({
+      serializedPermit: { ...serializedPermit, signature: sig(v) },
+      transportKeyPair: {},
+    });
+  });
+
+  test("the V2 signer and parser report an unavailable ERC-1271 read", async () => {
+    const network = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      request: vi.fn().mockRejectedValue(Object.assign(new Error("unavailable"), { code: 4001 })),
+    };
+    const relayer = makeRelayer({ chain: { ...anvil, network } });
+    const permit = {
+      ...permitWith("0x1234"),
+      version: 2,
+      eip712: {
+        domain: {
+          name: "Decryption",
+          version: "1",
+          chainId: anvil.id,
+          verifyingContract: CONTRACT,
+        },
+        primaryType: "UserDecryptRequestVerification",
+        types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
+        message: { userAddress: USER },
+      },
+    };
+    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
+    await expect(
+      relayer.parseSignedDecryptionPermit({
+        serializedPermit: permit,
+        transportKeyPair: {},
+      } as never),
+    ).rejects.toThrow(PermitCheckUnavailableError);
+    clients.baseClient.signUnifiedDecryptionPermit.mockResolvedValueOnce(permit);
+    await expect(relayer.signUnifiedDecryptionPermit({} as never)).rejects.toThrow(
+      PermitCheckUnavailableError,
+    );
+    expect(network.request.mock.calls[0]?.[0]).toMatchObject({
+      method: "eth_call",
+      params: [
+        expect.objectContaining({
+          to: USER,
+          gas: "0x3d090",
+          data: expect.stringMatching(/^0x1626ba7e/),
+        }),
+        "latest",
+      ],
+    });
+    network.request.mockResolvedValue("0x" + "00".repeat(32));
+    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
+    await expect(
+      relayer.parseSignedDecryptionPermit({
+        serializedPermit: permit,
+        transportKeyPair: {},
+      } as never),
+    ).rejects.toThrow(ConfigurationError);
   });
 
   test("does not mutate the caller's serialized permit", async () => {

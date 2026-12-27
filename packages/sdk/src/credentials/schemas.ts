@@ -19,7 +19,7 @@ export const MIN_DERIVATION_SECRET_LENGTH_BYTES = 32;
 /** Strings are encoded, so characters carry fewer bits than bytes: 64 covers hex's worst case
  * (4 bits per character), keeping a validated string at or above the same 256-bit floor. */
 export const MIN_DERIVATION_SECRET_LENGTH_CHARS = 64;
-const derivationSecretError = `transportKeyPairDerivationSecret must be a Uint8Array of at least ${MIN_DERIVATION_SECRET_LENGTH_BYTES} bytes or a string of at least ${MIN_DERIVATION_SECRET_LENGTH_CHARS} characters (256 bits of entropy): source it from a CSPRNG or secrets manager, not a human-memorable passphrase`;
+const derivationSecretError = `transportKeyPairDerivationSecret must be a Uint8Array of at least ${MIN_DERIVATION_SECRET_LENGTH_BYTES} bytes or a string of at least ${MIN_DERIVATION_SECRET_LENGTH_CHARS} characters. For 256 bits of entropy, source it from a CSPRNG or secrets manager`;
 
 /** Maximum transportKeyPairTTL accepted by the fhevm ACL contract (365 days, in seconds). */
 export const MAX_TRANSPORT_KEY_PAIR_TTL_SECONDS = 365 * SECONDS_PER_DAY;
