@@ -259,7 +259,7 @@ export class Permits {
    * best-effort: a failed store write is logged, not thrown.
    *
    * No wallet account required: each permit is scoped by `prepared.signerAddress`
-   * (and `prepared.delegatorAddress`, if present), not a connected signer.
+   * (and `prepared.eip712.message.delegatorAddress` for delegated V1 permits), not a connected signer.
    *
    * Stops at the first permit that fails verification. With more than one
    * permit, the error message is prefixed with that permit's position
@@ -272,6 +272,7 @@ export class Permits {
    * @throws if the chain embedded in `prepared.eip712` doesn't match the active chain. {@link PreparedPermitChainMismatchError}
    * @throws if the permit's validity window has already elapsed. {@link PreparedPermitExpiredError}
    * @throws if the transport key pair changed since prepare. {@link TransportKeyPairChangedError}
+   * @throws if the ERC-1271 read is unavailable. {@link PermitCheckUnavailableError}
    * @throws if the signature is invalid or malformed. {@link SigningFailedError}
    */
   async batchRegisterPermits(permits: readonly SignedPreparedPermit[]): Promise<void> {
@@ -296,7 +297,7 @@ export class Permits {
    *   all chains and delegators. The transport key pair survives: use {@link clear} to
    *   also wipe the transport key pair.
    * - With a contract list: every signed permit in the direct-decrypt scope
-   *   (current chain) whose immutable payload touches any listed address is
+   *   (current chain and configured permit version) whose immutable payload touches any listed address is
    *   removed. Delegation permits are not touched in this mode.
    *
    * @throws if no signer is configured. {@link SignerNotConfiguredError}

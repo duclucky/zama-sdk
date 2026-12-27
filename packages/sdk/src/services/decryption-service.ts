@@ -3,6 +3,7 @@ import type { DecryptValuesReturnType } from "@fhevm/sdk/actions/decrypt";
 import { getAddress, type Address } from "viem";
 import type { ChainRouter } from "../chains/router";
 import type { CredentialService } from "../credentials/credential-service";
+import { permitId } from "../credentials/permissions";
 import { resolvePermit } from "../credentials/decrypt-permit";
 import type { SerializedTransportKeyPairWithPermissions } from "../credentials/types";
 import {
@@ -474,7 +475,7 @@ export class DecryptionService {
         // Identify the permits this attempt used: if they are already gone from
         // the store, a sibling decrypt recovered the scope and re-signing would
         // cost a second prompt for nothing.
-        const staleSignatures = credentials.permissions.map((p) => p.serializedPermit.signature);
+        const staleSignatures = credentials.permissions.map(permitId);
         // Re-grant under the current context and retry the still-unresolved
         // chunks once; a second revoked failure surfaces instead of looping
         // into the upstream 15-minute validity cache. Spent is set before

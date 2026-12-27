@@ -27,6 +27,7 @@ describe("parsePreparedPermit", () => {
     null,
     [],
     { ...prepared, version: 3 },
+    { ...prepared, version: 2, delegatorAddress: signer },
     { ...prepared, signerAddress: "bad" },
     { ...prepared, eip712: { message: {} } },
   ])("rejects malformed prepared permits", (value) => {

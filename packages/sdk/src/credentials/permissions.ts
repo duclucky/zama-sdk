@@ -4,6 +4,13 @@ import type { Permission } from "./types";
 import type { ChecksummedAddress } from "../schemas/primitives";
 import { MAX_CONTRACTS_PER_PERMIT, SECONDS_PER_DAY } from "./utils";
 
+// ERC-1271 can return the same proof for different signed messages, including "0x".
+export function permitId({ serializedPermit }: Permission): string {
+  return serializedPermit.version === 2
+    ? JSON.stringify(serializedPermit)
+    : serializedPermit.signature;
+}
+
 /** Contracts in `requested` not covered by the signed payload of any permission. */
 export function uncoveredContracts(
   permissions: readonly Permission[],

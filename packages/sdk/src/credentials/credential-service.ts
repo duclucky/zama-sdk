@@ -34,6 +34,7 @@ import {
 import {
   chunkContracts,
   findPermitToWiden,
+  permitId,
   pruneUnusable,
   sortedUnion,
   uncoveredContracts,
@@ -286,7 +287,7 @@ export class CredentialService {
         const widened = await this.#signPermit({ chunk: widenedSet, keypair, scope });
         await swallow(
           "replace permit",
-          () => this.#store.replace(scope, candidate.serializedPermit.signature, widened),
+          () => this.#store.replace(scope, permitId(candidate), widened),
           this.#logger,
         );
         permissions[permissions.indexOf(candidate)] = widened;
@@ -412,7 +413,7 @@ export class CredentialService {
     for (const { scope, permission } of verified) {
       await swallow(
         "replace permit",
-        () => this.#store.replace(scope, permission.serializedPermit.signature, permission),
+        () => this.#store.replace(scope, permitId(permission), permission),
         this.#logger,
       );
     }
@@ -429,12 +430,6 @@ export class CredentialService {
       parsed = parsePreparedPermit(prepared);
       if (parsed.version !== this.#permitVersion) {
         throw new ConfigurationError("Unexpected signed permit version.");
-      }
-      if (
-        parsed.version === 2 &&
-        ("delegatorAddress" in prepared || "delegatorAddress" in parsed.eip712.message)
-      ) {
-        throw new ConfigurationError("V2 supports direct self permits only.");
       }
     } catch (error) {
       throw this.#failPermit("registerPermit", error, prefix);
@@ -597,10 +592,8 @@ export class CredentialService {
       },
     );
     const permits = pruneUnusable(valid, keypair.publicKey, nowSeconds());
-    const kept = new Set(permits.map((p) => p.serializedPermit.signature));
-    const dropped = stored
-      .map((p) => p.serializedPermit.signature)
-      .filter((signature) => !kept.has(signature));
+    const kept = new Set(permits.map(permitId));
+    const dropped = stored.map(permitId).filter((signature) => !kept.has(signature));
     await swallow(
       "prune permits",
       () => this.#store.deleteBySignature(scope, dropped),
@@ -892,11 +885,11 @@ export class CredentialService {
 
     // None of the failing permits is stored anymore: another recovery already
     // replaced them. Retry with the fresh permit instead of re-signing.
-    if (stale.size > 0 && !stored.some((p) => stale.has(p.serializedPermit.signature))) {
+    if (stale.size > 0 && !stored.some((p) => stale.has(permitId(p)))) {
       return this.grantPermit(contracts, grant);
     }
 
-    const survivors = stored.filter((p) => !stale.has(p.serializedPermit.signature));
+    const survivors = stored.filter((p) => !stale.has(permitId(p)));
     const prior = stored.flatMap((p) => p.contractAddresses);
     const recovery = this.#clearAndRegrantScope(scope, prior, contracts, survivors, grant).finally(
       () => {
@@ -945,8 +938,8 @@ export class CredentialService {
           async () => {
             // A failed eviction leaves survivors stored: append only the missing ones.
             const current = await this.#store.list(scope);
-            const present = new Set(current.map((p) => p.serializedPermit.signature));
-            const missing = survivors.filter((p) => !present.has(p.serializedPermit.signature));
+            const present = new Set(current.map(permitId));
+            const missing = survivors.filter((p) => !present.has(permitId(p)));
             if (missing.length > 0) {
               await this.#store.append(scope, missing);
             }

@@ -12347,7 +12347,7 @@ const unsubscribe = sdk.onWalletAccountChange(({ previous, next }) => {
 
 `(contracts?: Address[]) => Promise<void>`
 
-Remove signed permits for the current signer. With a contract list, removes permits on the current chain whose payload touches any listed address. Without arguments, removes all permits across all chains and delegators. The transport key pair is not affected.
+Remove signed permits for the current signer. With a contract list, removes direct permits of the configured version on the current chain whose payload touches any listed address. Without arguments, removes both versions across all chains and delegators. The transport key pair is not affected.
 
 ```ts
 await sdk.permits.revokePermits(["0xTokenA"]); // current chain only

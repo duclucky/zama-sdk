@@ -1,7 +1,6 @@
-import type { Hex } from "viem";
 import type { GenericLogger, GenericStorage } from "../types";
 import { swallow } from "../utils/swallow";
-import { matchesScope } from "./permissions";
+import { matchesScope, permitId } from "./permissions";
 import { PermissionListSchema, PermissionSchema, ScopeIndexSchema } from "./schemas";
 import { permissionIndexKey, permissionScopeKey, type PermissionScope } from "./storage-keys";
 import type { Permission } from "./types";
@@ -51,12 +50,12 @@ export class PermissionStore {
    * Delete the permits with the given signatures. Reads the scope again before writing,
    * so permits stored since the caller read it survive.
    */
-  async deleteBySignature(scope: PermissionScope, signatures: readonly Hex[]): Promise<void> {
+  async deleteBySignature(scope: PermissionScope, signatures: readonly string[]): Promise<void> {
     if (signatures.length === 0) {
       return;
     }
     const doomed = new Set(signatures);
-    await this.#keepOnly(scope, (p) => !doomed.has(p.serializedPermit.signature));
+    await this.#keepOnly(scope, (p) => !doomed.has(permitId(p)));
   }
 
   /**
@@ -85,12 +84,12 @@ export class PermissionStore {
    */
   async replace(
     scope: PermissionScope,
-    oldSignature: Hex,
+    oldSignature: string,
     newPermission: Permission,
   ): Promise<void> {
     const validated = PermissionSchema.parse(newPermission);
     const existing = await this.list(scope);
-    const filtered = existing.filter((p) => p.serializedPermit.signature !== oldSignature);
+    const filtered = existing.filter((p) => permitId(p) !== oldSignature);
     await this.#storage.set(permissionScopeKey(scope), [...filtered, validated]);
     await this.#trackScope(scope);
   }

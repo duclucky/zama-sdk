@@ -9,7 +9,12 @@ import { checksum } from "../schemas/primitives";
 import { isInvalidTransportKeyPairMessage } from "../utils/error";
 import type { PermissionScope } from "./storage-keys";
 import type { Permission, SerializedPermit, StoredTransportKeyPair } from "./types";
-import { normalizeAddresses, SECONDS_PER_DAY, MAX_V1_PERMIT_DURATION_DAYS } from "./utils";
+import {
+  normalizeAddresses,
+  nowSeconds,
+  SECONDS_PER_DAY,
+  MAX_V1_PERMIT_DURATION_DAYS,
+} from "./utils";
 
 /** A permit whose signature the FHE backend checked, with everything read from its signed message. */
 export interface VerifiedSignedPermit {
@@ -50,6 +55,9 @@ export async function verifySignedPermit(
     unified !== (signedPermit.version === 2) ||
     (unified &&
       (signedPermit.isDelegated ||
+        startTimestamp > nowSeconds() ||
+        checksum(signedPermit.eip712.domain.verifyingContract) !==
+          checksum(relayer.chain.verifyingContractAddressDecryption) ||
         delegatorAddress !== signerAddress ||
         signerAddress !== serializedPermit.signerAddress ||
         checksum(message.userAddress) !== signerAddress ||

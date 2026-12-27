@@ -1,3 +1,4 @@
+import { decodeAbiParameters, slice } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type * as EncryptWorkerClientModule from "../../worker/encrypt-worker-client";
 
@@ -585,11 +586,37 @@ describe("FhevmRelayer permit signature normalization", () => {
   });
 
   test.each(["00", "01"])("preserves V2 contract signatures ending in %s", async (v) => {
-    const relayer = makeRelayer({ chain: anvil });
-    const serializedPermit = { ...permitWith(sig(v)), version: 2 };
+    const input = sig(v);
+    const request = vi.fn(async ({ params }) => {
+      const [call] = params;
+      const [, bytes] = decodeAbiParameters(
+        [{ type: "bytes32" }, { type: "bytes" }],
+        slice(call.data, 4),
+      );
+      return (bytes === input ? "0x1626ba7e" : "0xffffffff") + "00".repeat(28);
+    });
+    const relayer = makeRelayer({
+      chain: { ...anvil, network: { on: vi.fn(), removeListener: vi.fn(), request } },
+    });
+    const serializedPermit = { ...permitWith(input), version: 2 };
+    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce({
+      ...serializedPermit,
+      eip712: {
+        domain: {
+          name: "Decryption",
+          version: "1",
+          chainId: anvil.id,
+          verifyingContract: CONTRACT,
+        },
+        primaryType: "UserDecryptRequestVerification",
+        types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
+        message: { userAddress: USER },
+      },
+    });
     await relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never);
+    expect(request).toHaveBeenCalledOnce();
     expect(clients.baseClient.parseSignedDecryptionPermit).toHaveBeenCalledWith({
-      serializedPermit: { ...serializedPermit, signature: sig(v) },
+      serializedPermit: { ...serializedPermit, signature: input },
       transportKeyPair: {},
     });
   });

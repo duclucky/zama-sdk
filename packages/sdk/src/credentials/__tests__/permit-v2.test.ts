@@ -15,7 +15,7 @@ function enableV2(relayer: RelayerSDK) {
       name: "Decryption",
       version: "1",
       chainId: BigInt(relayer.chain.id),
-      verifyingContract: contract,
+      verifyingContract: relayer.chain.verifyingContractAddressDecryption,
     },
     primaryType: "UserDecryptRequestVerification",
     types: { UserDecryptRequestVerification: [] },
@@ -103,6 +103,55 @@ test("V2 rejects delegation, a different signed user, wildcard scope and version
     createCredentialService().batchRegisterPermits([{ prepared, signature }]),
   ).rejects.toThrow(ConfigurationError);
   expect(await service.hasPermit([contract])).toBe(false);
+});
+
+test("V2 records can share the same wallet signature without replacing each other", async ({
+  createCredentialService,
+  relayer,
+}) => {
+  enableV2(relayer);
+  const service = createCredentialService({ permitVersion: 2 });
+  const first = await service.preparePermit(request);
+  const second = await service.preparePermit({ ...request, contracts: [user] });
+  await service.batchRegisterPermits(
+    [first, second, first].map((prepared) => ({ prepared, signature: "0x" as const })),
+  );
+  expect(await service.hasPermit([contract, user])).toBe(true);
+  await service.revokePermits([contract]);
+  expect(await service.hasPermit([user])).toBe(true);
+  await service.revokePermits();
+  expect(await service.hasPermit([user])).toBe(false);
+});
+
+test("V2 rejects a future start or a different verifier on the same chain", async ({
+  createCredentialService,
+  relayer,
+}) => {
+  enableV2(relayer);
+  const service = createCredentialService({ permitVersion: 2 });
+  vi.useFakeTimers();
+  try {
+    const prepared = await service.preparePermit(request);
+    const { eip712 } = prepared;
+    for (const typed of [
+      {
+        ...eip712,
+        message: {
+          ...eip712.message,
+          startTimestamp: String(Number(eip712.message.startTimestamp) + 1),
+        },
+      },
+      { ...eip712, domain: { ...eip712.domain, verifyingContract: contract } },
+    ]) {
+      await expect(
+        service.batchRegisterPermits([{ prepared: { ...prepared, eip712: typed }, signature }]),
+      ).rejects.toThrow(ConfigurationError);
+    }
+    await service.batchRegisterPermits([{ prepared, signature }]);
+    expect(await service.hasPermit([contract])).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("an unavailable wallet check retains the permit and never prompts for another signature", async ({

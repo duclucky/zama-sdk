@@ -157,8 +157,8 @@ export interface GrantPermitOptions {
 
 export interface RecoverPermitsOptions extends GrantPermitOptions {
   /**
-   * Signatures of the permits the failed decrypt used. Omitted or empty makes recovery
+   * Permit IDs used by the failed decrypt, including the signed message for V2. Omitted or empty makes recovery
    * unconditional.
    */
-  staleSignatures?: readonly Hex[];
+  staleSignatures?: readonly string[];
 }
