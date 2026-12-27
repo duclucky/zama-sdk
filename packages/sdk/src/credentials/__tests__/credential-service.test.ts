@@ -296,7 +296,7 @@ describe("CredentialService stored permit verification", () => {
 
     await credentialService.recoverPermits([A], {
       signer: USER,
-      staleSignatures: signatures(granted),
+      stalePermitIds: signatures(granted),
     });
 
     expect(signer.signTypedData).not.toHaveBeenCalled();
@@ -315,7 +315,7 @@ describe("CredentialService stored permit verification", () => {
     await storeUnverifiedPermit(permitStorage, relayer, [B, C]);
     vi.mocked(signer.signTypedData).mockClear();
 
-    await service.recoverPermits([A], { signer: USER, staleSignatures: signatures(granted) });
+    await service.recoverPermits([A], { signer: USER, stalePermitIds: signatures(granted) });
 
     expect(signedContracts(signer)).toEqual([[A]]);
   });
@@ -442,7 +442,7 @@ describe("CredentialService signer check", () => {
     await expect(
       credentialService.recoverPermits([A], {
         signer: USER,
-        staleSignatures: [stalePermit!.serializedPermit.signature],
+        stalePermitIds: [stalePermit!.serializedPermit.signature],
       }),
     ).rejects.toBeInstanceOf(WalletAccountChangedError);
 
@@ -581,7 +581,7 @@ describe("CredentialService.recoverPermits", () => {
 
     const recovered = await credentialService.recoverPermits([A], {
       signer: USER,
-      staleSignatures: signatures(granted),
+      stalePermitIds: signatures(granted),
     });
 
     // One signature re-signed the scope's full prior coverage, not just A,
@@ -604,8 +604,8 @@ describe("CredentialService.recoverPermits", () => {
     // Two sequential decrypt failures carrying the same dead permits: the first
     // recovery settles and clears the map entry, so only permit identity can
     // tell the second one that the scope is already healed.
-    await credentialService.recoverPermits([A], { signer: USER, staleSignatures: stale });
-    await credentialService.recoverPermits([A], { signer: USER, staleSignatures: stale });
+    await credentialService.recoverPermits([A], { signer: USER, stalePermitIds: stale });
+    await credentialService.recoverPermits([A], { signer: USER, stalePermitIds: stale });
 
     expect(signer.signTypedData).toHaveBeenCalledOnce();
     expect(await credentialService.hasPermit([A, B])).toBe(true);
@@ -619,7 +619,7 @@ describe("CredentialService.recoverPermits", () => {
     const replaced = signatures(granted);
     const recovered = await credentialService.recoverPermits([A], {
       signer: USER,
-      staleSignatures: replaced,
+      stalePermitIds: replaced,
     });
     vi.mocked(signer.signTypedData).mockClear();
 
@@ -627,7 +627,7 @@ describe("CredentialService.recoverPermits", () => {
     // revocation and eviction proceeds.
     await credentialService.recoverPermits([A], {
       signer: USER,
-      staleSignatures: [...replaced, ...signatures(recovered)],
+      stalePermitIds: [...replaced, ...signatures(recovered)],
     });
 
     expect(signer.signTypedData).toHaveBeenCalledOnce();
@@ -642,7 +642,7 @@ describe("CredentialService.recoverPermits", () => {
 
     await credentialService.recoverPermits([A], {
       signer: USER,
-      staleSignatures: [`0x${"de".repeat(65)}`],
+      stalePermitIds: [`0x${"de".repeat(65)}`],
     });
 
     expect(signer.signTypedData).not.toHaveBeenCalled();
@@ -671,8 +671,8 @@ describe("CredentialService.recoverPermits", () => {
     vi.mocked(signer.signTypedData).mockClear();
 
     await Promise.all([
-      credentialService.recoverPermits([A], { signer: USER, staleSignatures: stale }),
-      credentialService.recoverPermits([B], { signer: USER, staleSignatures: stale }),
+      credentialService.recoverPermits([A], { signer: USER, stalePermitIds: stale }),
+      credentialService.recoverPermits([B], { signer: USER, stalePermitIds: stale }),
     ]);
 
     // The joiner awaited the leader's re-grant and found its contract already
@@ -769,7 +769,7 @@ describe("CredentialService.recoverPermits", () => {
     await permitStorage.set(scopeKey, { not: "a permit list" });
     vi.mocked(signer.signTypedData).mockClear();
 
-    await service.recoverPermits([A], { signer: USER, staleSignatures: signatures(granted) });
+    await service.recoverPermits([A], { signer: USER, stalePermitIds: signatures(granted) });
 
     // `list` self-clears the corrupt scope and reports it empty, so the prior
     // coverage is unrecoverable by definition and only `contracts` is re-signed.
@@ -810,7 +810,7 @@ describe("CredentialService.recoverPermits", () => {
     await expect(
       credentialService.recoverPermits(stalePermit!.contractAddresses, {
         signer: USER,
-        staleSignatures: [stalePermit!.serializedPermit.signature],
+        stalePermitIds: [stalePermit!.serializedPermit.signature],
       }),
     ).rejects.toBeInstanceOf(SigningFailedError);
 
@@ -829,7 +829,7 @@ describe("CredentialService.recoverPermits", () => {
     await expect(
       credentialService.recoverPermits([A], {
         signer: USER,
-        staleSignatures: [stalePermit!.serializedPermit.signature],
+        stalePermitIds: [stalePermit!.serializedPermit.signature],
       }),
     ).rejects.toBeInstanceOf(SigningRejectedError);
 

@@ -698,7 +698,7 @@ describe("DecryptionService", () => {
       expect(recoverPermits).toHaveBeenCalledWith([CONTRACT_A], {
         signer: userAddress,
         delegator: undefined,
-        staleSignatures: granted.permissions.map((p) => p.serializedPermit.signature),
+        stalePermitIds: granted.permissions.map((p) => p.serializedPermit.signature),
       });
     });
 

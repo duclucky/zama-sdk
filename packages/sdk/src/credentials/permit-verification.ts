@@ -41,7 +41,7 @@ export async function verifySignedPermit(
     transportKeyPair,
   });
   if (signedPermit.version !== serializedPermit.version) {
-    throw new ConfigurationError("Unexpected signed permit version.");
+    throw new ConfigurationError("Wrong permit version.");
   }
   const { message } = signedPermit.eip712;
   const signerAddress = checksum(signedPermit.signerAddress);

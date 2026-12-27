@@ -429,7 +429,7 @@ export class CredentialService {
     try {
       parsed = parsePreparedPermit(prepared);
       if (parsed.version !== this.#permitVersion) {
-        throw new ConfigurationError("Unexpected signed permit version.");
+        throw new ConfigurationError("Wrong permit version.");
       }
     } catch (error) {
       throw this.#failPermit("registerPermit", error, prefix);
@@ -593,12 +593,8 @@ export class CredentialService {
     );
     const permits = pruneUnusable(valid, keypair.publicKey, nowSeconds());
     const kept = new Set(permits.map(permitId));
-    const dropped = stored.map(permitId).filter((signature) => !kept.has(signature));
-    await swallow(
-      "prune permits",
-      () => this.#store.deleteBySignature(scope, dropped),
-      this.#logger,
-    );
+    const dropped = stored.map(permitId).filter((id) => !kept.has(id));
+    await swallow("prune permits", () => this.#store.deleteById(scope, dropped), this.#logger);
     return permits;
   }
 
@@ -630,7 +626,7 @@ export class CredentialService {
   /** Keys permits by the router's chain, the chain their EIP-712 domain names, not the wallet's chain. */
   #permissionScope(signerAddress: ChecksummedAddress, delegator?: Address): PermissionScope {
     if (this.#permitVersion === 2 && delegator !== undefined) {
-      throw new ConfigurationError("V2 supports direct self permits only.");
+      throw new ConfigurationError("V2 forbids delegation.");
     }
     return {
       signerAddress,
@@ -831,12 +827,12 @@ export class CredentialService {
    *
    * Concurrent and repeated recoveries for the same scope cost at most one
    * wallet prompt: a running recovery is shared, and a call whose
-   * `staleSignatures` are no longer stored re-signs nothing because the scope
+   * `stalePermitIds` are no longer stored re-signs nothing because the scope
    * was already recovered. Only stored permits whose signature checks out
    * count as prior coverage. If the stored permits cannot be read or checked,
    * nothing is evicted and resolution falls back to {@link grantPermit}, which
    * checks them again and throws instead of re-signing when that check fails
-   * too. If the re-grant fails, the stored permits minus `staleSignatures` are
+   * too. If the re-grant fails, the stored permits minus `stalePermitIds` are
    * put back before the error propagates.
    *
    * @throws if the user rejects the re-grant prompt. {@link SigningRejectedError}
@@ -850,7 +846,7 @@ export class CredentialService {
    */
   async recoverPermits(
     contracts: readonly Address[],
-    { staleSignatures, ...grant }: RecoverPermitsOptions,
+    { stalePermitIds, ...grant }: RecoverPermitsOptions,
   ): Promise<SerializedTransportKeyPairWithPermissions> {
     const { scope } = this.#startGrant(contracts, grant);
     const key = permissionScopeKey(scope);
@@ -881,7 +877,7 @@ export class CredentialService {
       return this.grantPermit(contracts, grant);
     }
 
-    const stale = new Set(staleSignatures ?? []);
+    const stale = new Set(stalePermitIds ?? []);
 
     // None of the failing permits is stored anymore: another recovery already
     // replaced them. Retry with the fresh permit instead of re-signing.

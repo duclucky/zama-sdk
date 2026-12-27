@@ -101,28 +101,26 @@ describe("PermissionStore", () => {
     expect(await store.list(delegatedScope)).toEqual([]);
   });
 
-  test("deleteBySignature removes only the listed permits", async ({ store }) => {
+  test("deleteById removes only the listed permits", async ({ store }) => {
     await store.append(directScope, [
       makePermission({ contractAddresses: [TOKEN_A], signature: SIGNATURE }),
       makePermission({ contractAddresses: [TOKEN_B], signature: OTHER_SIGNATURE }),
     ]);
 
-    await store.deleteBySignature(directScope, [SIGNATURE]);
+    await store.deleteById(directScope, [SIGNATURE]);
 
     const left = await store.list(directScope);
     expect(left.map((p) => p.serializedPermit.signature)).toEqual([OTHER_SIGNATURE]);
   });
 
-  test("deleteBySignature keeps permits stored after the caller read the scope", async ({
-    store,
-  }) => {
+  test("deleteById keeps permits stored after the caller read the scope", async ({ store }) => {
     await store.append(directScope, [makePermission({ contractAddresses: [TOKEN_A] })]);
     const read = await store.list(directScope);
     await store.append(directScope, [
       makePermission({ contractAddresses: [TOKEN_B], signature: OTHER_SIGNATURE }),
     ]);
 
-    await store.deleteBySignature(
+    await store.deleteById(
       directScope,
       read.map((p) => p.serializedPermit.signature),
     );

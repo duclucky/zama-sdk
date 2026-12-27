@@ -21,7 +21,7 @@ export async function preparePermits(
     throw new ConfigurationError("request.contracts must not be empty.");
   }
   if (version === 2 && request.delegator !== undefined) {
-    throw new ConfigurationError("V2 supports direct self permits only.");
+    throw new ConfigurationError("V2 forbids delegation.");
   }
   const delegatorAddress = request.delegator ? checksum(request.delegator) : undefined;
   if (delegatorAddress !== undefined && delegatorAddress === signerAddress) {

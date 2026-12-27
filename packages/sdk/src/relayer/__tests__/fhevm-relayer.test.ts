@@ -587,7 +587,7 @@ describe("FhevmRelayer permit signature normalization", () => {
 
   test.each(["00", "01"])("preserves V2 contract signatures ending in %s", async (v) => {
     const input = sig(v);
-    const request = vi.fn(async ({ params }) => {
+    const request = vi.fn().mockImplementation(async ({ params }) => {
       const [call] = params;
       const [, bytes] = decodeAbiParameters(
         [{ type: "bytes32" }, { type: "bytes" }],
@@ -599,7 +599,7 @@ describe("FhevmRelayer permit signature normalization", () => {
       chain: { ...anvil, network: { on: vi.fn(), removeListener: vi.fn(), request } },
     });
     const serializedPermit = { ...permitWith(input), version: 2 };
-    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce({
+    const signed = {
       ...serializedPermit,
       eip712: {
         domain: {
@@ -612,7 +612,8 @@ describe("FhevmRelayer permit signature normalization", () => {
         types: { UserDecryptRequestVerification: [{ name: "userAddress", type: "address" }] },
         message: { userAddress: USER },
       },
-    });
+    };
+    clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(signed);
     await relayer.parseSignedDecryptionPermit({ serializedPermit, transportKeyPair: {} } as never);
     expect(request).toHaveBeenCalledOnce();
     expect(clients.baseClient.parseSignedDecryptionPermit).toHaveBeenCalledWith({

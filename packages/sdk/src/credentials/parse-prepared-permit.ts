@@ -10,7 +10,7 @@ export function parsePreparedPermit(value: unknown): PreparedPermit {
     permit.version === 2 &&
     ("delegatorAddress" in (value as object) || "delegatorAddress" in permit.eip712.message)
   ) {
-    throw new ConfigurationError("V2 supports direct self permits only.");
+    throw new ConfigurationError("V2 forbids delegation.");
   }
   return permit;
 }

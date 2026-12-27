@@ -47,14 +47,14 @@ export class PermissionStore {
   }
 
   /**
-   * Delete the permits with the given signatures. Reads the scope again before writing,
+   * Delete the permits with the given IDs. Reads the scope again before writing,
    * so permits stored since the caller read it survive.
    */
-  async deleteBySignature(scope: PermissionScope, signatures: readonly string[]): Promise<void> {
-    if (signatures.length === 0) {
+  async deleteById(scope: PermissionScope, permitIds: readonly string[]): Promise<void> {
+    if (permitIds.length === 0) {
       return;
     }
-    const doomed = new Set(signatures);
+    const doomed = new Set(permitIds);
     await this.#keepOnly(scope, (p) => !doomed.has(permitId(p)));
   }
 
@@ -75,21 +75,21 @@ export class PermissionStore {
   }
 
   /**
-   * Replace the entry identified by `oldSignature` with `newPermission`.
+   * Replace the entry identified by `oldPermitId` with `newPermission`.
    *
    * Atomic relative to the storage backend's `set`: the old entry survives in
-   * storage until the new list is written. If `oldSignature` is not found
+   * storage until the new list is written. If `oldPermitId` is not found
    * (raced eviction or concurrent prune), `newPermission` is still persisted,
    * equivalent to {@link append}.
    */
   async replace(
     scope: PermissionScope,
-    oldSignature: string,
+    oldPermitId: string,
     newPermission: Permission,
   ): Promise<void> {
     const validated = PermissionSchema.parse(newPermission);
     const existing = await this.list(scope);
-    const filtered = existing.filter((p) => permitId(p) !== oldSignature);
+    const filtered = existing.filter((p) => permitId(p) !== oldPermitId);
     await this.#storage.set(permissionScopeKey(scope), [...filtered, validated]);
     await this.#trackScope(scope);
   }

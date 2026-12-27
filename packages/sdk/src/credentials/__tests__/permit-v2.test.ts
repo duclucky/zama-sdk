@@ -113,9 +113,18 @@ test("V2 records can share the same wallet signature without replacing each othe
   const service = createCredentialService({ permitVersion: 2 });
   const first = await service.preparePermit(request);
   const second = await service.preparePermit({ ...request, contracts: [user] });
+  const reordered = {
+    ...first,
+    eip712: {
+      ...first.eip712,
+      message: { extraData: first.eip712.message.extraData, ...first.eip712.message },
+    },
+  };
   await service.batchRegisterPermits(
-    [first, second, first].map((prepared) => ({ prepared, signature: "0x" as const })),
+    [first, second, reordered].map((prepared) => ({ prepared, signature: "0x" as const })),
   );
+  const grant = await service.grantPermit([contract, user], { signer: user });
+  expect(grant.permissions).toHaveLength(2);
   expect(await service.hasPermit([contract, user])).toBe(true);
   await service.revokePermits([contract]);
   expect(await service.hasPermit([user])).toBe(true);

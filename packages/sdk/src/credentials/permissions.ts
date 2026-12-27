@@ -7,7 +7,11 @@ import { MAX_CONTRACTS_PER_PERMIT, SECONDS_PER_DAY } from "./utils";
 // ERC-1271 can return the same proof for different signed messages, including "0x".
 export function permitId({ serializedPermit }: Permission): string {
   return serializedPermit.version === 2
-    ? JSON.stringify(serializedPermit)
+    ? JSON.stringify(serializedPermit, (_, value: unknown) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+          : value,
+      )
     : serializedPermit.signature;
 }
 
