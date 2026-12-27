@@ -594,11 +594,11 @@ describe("FhevmRelayer permit signature normalization", () => {
         serializedPermit: permit,
         transportKeyPair: {},
       } as never);
-    clients.baseClient.init
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("RPC timeout"));
+    const cause = new Error("RPC timeout");
+    clients.baseClient.init.mockResolvedValueOnce(undefined).mockRejectedValueOnce(cause);
     clients.baseClient.parseSignedDecryptionPermit.mockResolvedValueOnce(permit);
     const results = await Promise.allSettled([parse(), parse()]);
+    expect(results[1]).toMatchObject({ status: "rejected", reason: { cause } });
     for (const result of results) {
       expect(result).toMatchObject({
         status: "rejected",

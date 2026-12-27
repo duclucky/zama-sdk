@@ -603,7 +603,7 @@ Pass `envelope` unchanged; it carries the prepared permit that the signature is 
 {% endtab %}
 {% endtabs %}
 
-The recovery byte may be either `0`/`1` or `27`/`28`: the SDK normalizes it before the permit is verified.
+For V1, the SDK normalizes the recovery byte from `0`/`1` to `27`/`28`. For V2, pass the exact signature returned by the wallet. The SDK preserves ERC-1271 proofs byte for byte, including 65-byte proofs ending in `00` or `01`.
 
 One permit per call: unlike `grantPermit`, `preparePermit` never widens an existing permit or chunks a request over 10 contracts — `contracts` maps to exactly one signature.
 
@@ -627,7 +627,7 @@ await sdk.permits.batchRegisterPermits(signed);
 Every permit is verified before any is stored, so a permit that fails verification leaves the store untouched; the error message is prefixed with that permit's position (`permits[i]: …`). Storing stays best-effort, like `registerPermit`: a failed store write is logged, not thrown.
 
 {% hint style="warning" %}
-**Register promptly.** `prepared.eip712.message` carries the permit's validity window (`startTimestamp` + `durationDays`); if approval takes long enough that the window elapses before you call `registerPermit`, it throws `PreparedPermitExpiredError` (`PREPARED_PERMIT_EXPIRED`) — call `preparePermit` again for a fresh window. The same applies to `batchRegisterPermits`: all chunks share one validity window, and one expired permit fails the whole batch. Registering also checks that the chain embedded in `prepared.eip712.domain` matches the SDK's active chain (`PreparedPermitChainMismatchError`, `PREPARED_PERMIT_CHAIN_MISMATCH`) and that the transport key pair hasn't changed since prepare (`TransportKeyPairChangedError`, `TRANSPORT_KEY_PAIR_CHANGED`, e.g. after a TTL expiry) — see the [Offline reference](../reference/sdk/Offline.md#preparepermit) for details.
+**Register promptly.** The expiry time in seconds is `startTimestamp + durationDays * 86400` for V1 and `startTimestamp + durationSeconds` for V2. If approval takes long enough that the window elapses before you call `registerPermit`, it throws `PreparedPermitExpiredError` (`PREPARED_PERMIT_EXPIRED`) — call `preparePermit` again for a fresh window. The same applies to `batchRegisterPermits`: all chunks share one validity window, and one expired permit fails the whole batch. Registering also checks that the chain embedded in `prepared.eip712.domain` matches the SDK's active chain (`PreparedPermitChainMismatchError`, `PREPARED_PERMIT_CHAIN_MISMATCH`) and that the transport key pair hasn't changed since prepare (`TransportKeyPairChangedError`, `TRANSPORT_KEY_PAIR_CHANGED`, e.g. after a TTL expiry) — see the [Offline reference](../reference/sdk/Offline.md#preparepermit) for details.
 {% endhint %}
 
 {% hint style="info" %}

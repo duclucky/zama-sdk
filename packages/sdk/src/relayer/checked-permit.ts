@@ -3,8 +3,8 @@ import type { ParseSignedDecryptionPermitReturnType } from "@fhevm/sdk/actions/c
 import type { FhevmBaseClient } from "./types";
 import { PermitCheckUnavailableError } from "../errors/credential";
 
-function unavailable(): never {
-  throw new PermitCheckUnavailableError("ERC-1271 check unavailable.");
+function unavailable(cause?: unknown): never {
+  throw new PermitCheckUnavailableError("ERC-1271 check unavailable.", { cause });
 }
 
 // The backend rejects invalid proofs but forwards transport failures to KMS.
