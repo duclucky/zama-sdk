@@ -1,0 +1,191 @@
+name: Permit V2 branch BSC health on native ARM64
+on:
+  push:
+    branches: [ci/bsc-arm64-permit-v2]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  bsc:
+    if: github.repository == 'duclucky/zama-sdk' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [compose.yaml, compose.host.yaml]
+        # The first encryption can finish before the next ten-second health probe.
+        offset: [5, 6, 7, 8]
+    env:
+      LAYOUT: ${{ matrix.layout }}
+      OFFSET: ${{ matrix.offset }}
+      REF: dce7537cbef3ed26b3f654a43159ee28ef9a579e
+      ZAMA_SDK_VERSION: bsc-permit-v2
+    steps:
+      - name: Build and verify the candidate on native ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(uname -m)" = aarch64
+          test "$RUNNER_ARCH" = ARM64
+          [[ $(docker info --format '{{.Architecture}}') =~ ^(arm64|aarch64)$ ]]
+          root=$(mktemp -d "$RUNNER_TEMP/bsc97.XXXXXXXX")
+          cd "$root"
+          git init -q source
+          git -C source fetch -q --no-tags --depth=1 https://github.com/duclucky/zama-sdk.git "$REF"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$REF"
+          test "$(git -C source rev-parse 'FETCH_HEAD^{tree}')" = '13816dc0300325931f20ae183a1a05b9a9026582'
+          mkdir sdk
+          git -C source archive --format=tar FETCH_HEAD | (umask 022; tar -x -C sdk)
+          echo "$root" > "$RUNNER_TEMP/bsc97-dir"
+          echo "Candidate $REF verified"
+          cd sdk
+          # The fork does not have Zama's private DHI login. Keep the release runtime,
+          # replace its application tree and build the pinned candidate using public Node.
+          python3 - <<'BUILD'
+          from pathlib import Path
+          from hashlib import sha256
+          import os
+          p = Path("packages/sdk-daemon/Dockerfile")
+          assert sha256(p.read_bytes()).hexdigest() == "a814d693e69b4ec75517fb8ba99bf32453649b6ab9ce6410385917745f57d6bd"
+          lines = p.read_text().splitlines()
+          for index, line in enumerate(lines):
+              if line.startswith("FROM dhi.io/") and line.endswith(" AS build"):
+                  lines[index] = "FROM node:24.23.0-trixie@sha256:7d914ef53d195fe50cf52f47cf5c3db456b81979a83ebee005f89c88ec2a63e6 AS build"
+              elif line.startswith("FROM dhi.io/"):
+                  lines[index] = """FROM zamafhe/sdk-daemon:3.11.0-beta.2@sha256:86e9641d3ff3eced311f721ef1d37986dd83a645ea462aaebfd5fe03222406f9
+          USER 0:0
+          WORKDIR /
+          RUN ["node", "-e", "require('node:fs').rmSync('/app', {recursive:true})"]
+          LABEL org.opencontainers.image.revision=""" + os.environ["REF"]
+          Path("../Dockerfile").write_text("\n".join(lines)+"\n")
+          BUILD
+          docker build --platform linux/arm64 -f ../Dockerfile -t "zamafhe/sdk-daemon:$ZAMA_SDK_VERSION" .
+          image="zamafhe/sdk-daemon:$ZAMA_SDK_VERSION"
+          test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$REF"
+          docker run -i --rm --read-only --cap-drop ALL --network none --security-opt no-new-privileges "$image" node - <<'JS'
+          const fs = require("node:fs");
+          const {createHash} = require("node:crypto");
+          const digest = s => createHash("sha256").update(s).digest("hex");
+          const files = ["sdk", "sdk-daemon"].flatMap(pkg => {
+            const dir = "app/packages/" + pkg + "/dist/";
+            return fs.readdirSync("/" + dir, {recursive:true})
+              .filter(p => /\.(?:js|cjs|mjs)$/.test(p))
+              .map(p => dir + p);
+          }).sort();
+          const aggregate = digest(files.map(f => digest(fs.readFileSync("/"+f))+"  "+f+"\n").join(""));
+          console.log("Runtime JS", files.length, aggregate);
+          if (aggregate !== "1948476cca0287f992cd728d3f71cb888efec05d943cec8b623d9d9858a7c658") process.exit(1);
+          JS
+      - name: Check both the Docker probe and BSC Testnet encryption
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$(cat "$RUNNER_TEMP/bsc97-dir")"
+          cp "sdk/packages/sdk-daemon/deploy/$LAYOUT" .
+          case "$LAYOUT" in
+            compose.yaml) sum=5fff359881374fb34171ee25c8ef8f428e0360b945dfc082e71125dddd417159 ;;
+            compose.host.yaml) sum=0eea7cc6cb85f9dbe5d78a66e94cc4434a8cd51890e5507253df4b49b339ee77 ;;
+            *) exit 2 ;;
+          esac
+          echo "$sum  $LAYOUT" | sha256sum --check
+          install -dm 700 socket storage
+          ZAMA_SDK_DAEMON_UID=$(id -u)
+          ZAMA_SDK_DAEMON_GID=$(id -g)
+          export ZAMA_SDK_DAEMON_UID ZAMA_SDK_DAEMON_GID
+          project="bsc97-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB"
+          dc() { docker compose --project-name "$project" -f "$LAYOUT" "$@"; }
+          dump() { docker inspect --format '{{json .State.Health}}' "$cid"; }
+          cleanup() {
+            cid=$(dc ps -aq daemon)
+            if [[ -n $cid ]]; then dump || true; fi
+            dc down -v
+          }
+          trap cleanup EXIT
+          dc up -d --wait --wait-timeout 120 --pull never
+          cid=$(dc ps -q daemon)
+          test "$(docker inspect --format '{{json .Config.Healthcheck.Timeout}}' "$cid")" = 3000000000
+          if [[ $LAYOUT = compose.host.yaml ]]; then test -S socket/sdk.sock; fi
+          dump > start.json
+          cat start.json
+          printf 'host=%s runner=%s engine=%s offset=%s\n' "$(uname -m)" "$RUNNER_ARCH" "$(docker info --format '{{.Architecture}}')" "$OFFSET"
+          sleep "$OFFSET"
+          docker exec -i "$cid" node --input-type=module <<'JS' | tee proof.json
+          import assert from "node:assert/strict";
+          import { randomUUID, createHash } from "node:crypto";
+          import { credentials } from "@grpc/grpc-js";
+          import { DaemonServiceClient, CreateContextRequest, EncryptRequest } from "./dist/generated/zama/sdk/v1beta1/daemon.js";
+          const socket = process.env.ZAMA_SDK_DAEMON_SOCKET_PATH;
+          assert.equal(socket,"/run/zama/sdk.sock");
+          const client = new DaemonServiceClient("unix:" + socket, credentials.createInsecure());
+          const call = (method,payload) => new Promise((resolve,reject) => {
+            client[method](payload,{deadline:Date.now()+180000},(err,response)=>err?reject(err):resolve(response));
+          });
+          const asBytes = s => Buffer.from(s.slice(2),"hex");
+          const user = "0x0000000000000000000000000000000000000097";
+          const token = "0xbD875FBC6048461f703691793049Da082CeF9e78";
+          const network = "https://bsc-testnet.bnbchain.org";
+          let contextId;
+          const timing = {};
+          const now = () => new Date().toISOString();
+          try {
+            const connection = await fetch(network,{method:"POST",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_chainId",params:[]})});
+            assert.equal(Number((await connection.json()).result),97);
+            assert.equal(process.arch,"arm64");
+            const info=await call("getInfo",{});
+            timing.contextStart = now();
+            ({contextId}=await call("createContext",CreateContextRequest.fromPartial({
+              config:{chains:[{id:97n,network}]}
+            })));
+            assert.ok(contextId);
+            timing.contextReady = now();
+            const values = [{value:{$case:"euint64",euint64:"1000"}},{value:{$case:"ebool",ebool:true}},
+              {value:{$case:"eaddress",eaddress:asBytes(user)}}];
+            timing.encryptStart = now();
+            const {encryptedValues,inputProof}=await call("encrypt",EncryptRequest.fromPartial({
+              operation:{contextId,operationId:randomUUID()},values,contractAddress:asBytes(token),
+              userAddress:asBytes(user),timeoutMs:150000
+            }));
+            timing.encryptEnd = now();
+            assert.equal(encryptedValues.length,3);
+            const handles = encryptedValues.map(v=>Buffer.from(v));
+            assert.equal(new Set(handles.map(h=>h.toString("hex"))).size,3);
+            for(const h of handles) {
+              assert.equal(h.length,32);
+              assert.equal(h.readBigUInt64BE(22),97n);
+            }
+            assert.ok(inputProof.length>0);
+            console.log(JSON.stringify({timing,checkedAt:now(),arch:process.arch,version:info.sdkVersion,
+              chain:97,token,user,types:values.map(x=>x.value.$case),handleBytes:handles.map(x=>x.length),
+              handleChainIds:handles.map(x=>Number(x.readBigUInt64BE(22))),proofBytes:inputProof.length,
+              proofSha256:createHash("sha256").update(inputProof).digest("hex")}));
+          } finally {
+            if(contextId) await call("closeContext",{contextId});
+            client.close();
+          }
+          JS
+          dump > end.json
+          sleep 13
+          dump > recovered.json
+          docker events --since 10m --until 1s --filter "container=$cid" --filter event=health_status --format '{{.Action}}' > transitions.txt
+          cat transitions.txt
+          python3 - <<'PY'
+          import datetime, json, pathlib
+          def read(name):
+              return json.loads(pathlib.Path(name).read_text())
+          def dt(s):
+              return datetime.datetime.fromisoformat(s.replace("Z","+00:00"))
+          timing=read("proof.json")["timing"]
+          rows={x["Start"]: x for name in ["start.json","end.json","recovered.json"] for x in read(name)["Log"]}
+          samples=[x for x in rows.values() if dt(x["Start"]) <= dt(timing["encryptEnd"]) and dt(x["End"]) >= dt(timing["encryptStart"])]
+          print(json.dumps({"timing":timing,"overlappingChecks":samples},indent=2))
+          if not samples:
+              raise SystemExit("Inconclusive: no scheduled check overlapped encryption")
+          if any(x["ExitCode"] != 0 for x in samples):
+              raise SystemExit("A scheduled check failed during BSC encryption")
+          if "unhealthy" in pathlib.Path("transitions.txt").read_text() or read("recovered.json")["Status"] != "healthy":
+              raise SystemExit("Unhealthy daemon")
+          PY
